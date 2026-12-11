@@ -4,15 +4,8 @@ main() {
     if (( $# !=1 )); then printf 'Usage: quizlang FILE\n' >&2; return 2; fi
     local LC_ALL=C
     source_file=$1
-    load_source || return 1
-    local i 
-    for ((i=0; i<${#lines[@]}; i++)); do
-        line_no=${locations[i]}
-        tokenize "${lines[i]}" || return 1
-        printf '%s: %s\n' "$line_no" "$form"
-        printf '<%s>' "${tok[@]}"
-        printf '\n'
-    done
+    load_source && parse_program || return 1
+    printf 'Parsed %s: %s questions, %s instructions\n' "$title" "${#q_type[@]}" "${#ops[@]}"
 }
 
 source_error() {
@@ -38,12 +31,12 @@ load_source() {
             source_error 'Source limit exceeded'; return 1
         fi
         line=${line%$'\r'}
-        if [[ ${line//$'\t'} =~ [[:cntrl:]] ]]; then
+        if [[ ${line//$'\t'/} =~ [[:cntrl:]] ]]; then
             source_error 'Control character in source'; return 1
         fi
         trim "$line"
         [[ -z $trimmed || $trimmed == \#* ]] && continue
-        lines+=("trimmed")
+        lines+=("$trimmed")
         locations+=("$line_no")
     done < "$source_file" || return 1
     return 0
@@ -56,7 +49,7 @@ trim() {
 
 tokenize() {
     local rest=$1 word
-    tok=() form=()
+    tok=() form=
     while [[ -n $rest ]]; do
         rest=${rest#"${rest%%[![:blank:]]*}"}
         [[ -n $rest ]] || break
@@ -80,6 +73,112 @@ tokenize() {
     done
     return 0
 }
+
+declare -A q_type=() q_prompt=() q_count=() q_correct=() q_items=()
+
+name_ok() {
+    [[ $1 =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]
+}
+
+reset_parser() {
+    q_type=() q_prompt=() q_count=() q_correct=() q_items=()
+    ops=() arg1=() arg2=() arg3=() op_lines=()
+    title= open_question= title_seen=0 program_started=0
+}
+
+begin_question() {
+    if [[ $form != wwws || ${tok[2]-} != choice || -z ${tok[3]-} ]]; then
+        source_error 'Expected question ID choice "Prompt"'; return 1
+    fi
+    local id=${tok[1]}
+    if ! name_ok "$id"; then source_error 'Invalid question ID'; return 1; fi
+    if [[ ${q_type[$id]+yes} ]]; then source_error "Duplicate question: $id"; return 1; fi
+    if (( ${#q_type[@]} >= 200 )); then source_error 'Too many questions'; return 1; fi
+    q_type[$id]=${tok[2]}
+    q_prompt[$id]=${tok[3]}
+    q_count[$id]=0 q_correct[$id]=0
+    open_question=$id
+    return 0    
+}
+
+add_option() {
+    local id=$open_question count=${q_count[$open_question]} i
+    if [[ $form != ws && $form != wsw ]] || [[ $form == wsw && ${tok[2]} != correct ]] || [[ -z ${tok[1]-} ]]; then
+        source_error 'Expected option "Text" [correct]'; return 1
+    fi
+    if (( count >= 9 )); then source_error 'Too many options'; return 1; fi
+    for ((i=1; i<=count; i++)); do 
+        if [[ ${q_items[$id:$i]} == "${tok[1]}" ]]; then
+            source_error 'Duplicate option'; return 1
+        fi
+    done
+    if [[ $form == wsw ]]; then 
+        if (( q_correct[$id] != 0 )); then source_error 'More than one correct options'; return 1; fi
+        q_correct[$id]=$((count+1))
+    fi
+    q_count[$id]=$((count+1))
+    q_items[$id:$((count+1))]=${tok[1]}
+    return 0
+}
+
+finish_question() {
+    local id=$open_question
+    if (( q_count[$id] < 2 || q_correct[$id] == 0 )); then
+        source_error 'Choice needs 2-9 options and one correct option'; return 1
+    fi
+    open_question=
+}
+
+parse_field() {
+    case ${tok[0]} in 
+        option) add_option ;;
+        end) [[ $form == w ]] || { source_error 'end takes no arugments'; return 1; }
+            finish_question ;;
+        *) source_error "Unknown question field: ${tok[0]}" ;;
+    esac
+}
+
+parse_instruction() {
+    local op=${tok[0]} id=${tok[1]-}
+    if (( ${#ops[@]} >= 1000 )); then source_error 'Too many instructions'; return 1; fi
+    case $op in
+        ask) 
+            if [[ $form != ww ]] || ! name_ok "$id"; then source_error 'Expected ask ID'; return 1; fi
+            if [[ ! ${q_type[$id]+yes} ]]; then source_error "Unknown question: $id"; return 1; fi ;;
+        show) 
+            if [[ $form != ww || $id != score ]]; then source_error 'Expected show score'; return 1; fi ;;
+        *) source_error "Unknown instruction: $op"; return 1 ;;
+    esac
+    ops+=("$op"); arg1+=("$id"); arg2+=(""); arg3+=(""); op_lines+=("$line_no")
+    return 0
+}
+
+parse_program() {
+    local i op
+    reset_parser
+    for ((i=0; i<${#lines[@]}; i++)); do 
+        line_no=${locations[i]}
+        tokenize "${lines[i]}" || return 1
+        op=${tok[0]}
+        if (( ! title_seen )); then
+            if [[ $op != quiz || $form != ws || -z ${tok[1]-} ]]; then
+                source_error 'Expected quiz "Title" first'; return 1
+            fi
+            title=${tok[1]}; title_seen=1
+        elif [[ -n $open_question ]]; then
+            parse_field || return 1
+        elif [[ $op == question && $program_started == 0 ]]; then
+            begin_question || return 1
+        else
+            program_started=1
+            parse_instruction || return 1
+        fi
+    done
+    if (( ! title_seen )); then line_no=1; source_error 'Missing quiz title'; return 1; fi
+    if [[ -n $open_question ]]; then source_error "Missing end for $open_question"; return 1; fi
+    return 0
+}
+
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     main "$@"
