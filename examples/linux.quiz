@@ -1,0 +1,11 @@
+# First quiz
+quiz "Linux basics"
+
+question list choice "Which command lists files?"
+    option "cd"
+    option "ls" correct
+    option "pwd"
+end
+
+ask list
+show score

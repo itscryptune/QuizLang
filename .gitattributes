@@ -1,0 +1,4 @@
+* text=auto
+/bin/quizlang text eol=lf
+*.sh text eol=lf
+*.quiz text eol=lf
