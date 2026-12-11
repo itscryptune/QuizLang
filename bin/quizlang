@@ -7,7 +7,11 @@ main() {
     load_source || return 1
     local i 
     for ((i=0; i<${#lines[@]}; i++)); do
-        printf '%s: %s\n' "${locations[i]}" "${lines[i]}"
+        line_no=${locations[i]}
+        tokenize "${lines[i]}" || return 1
+        printf '%s: %s\n' "$line_no" "$form"
+        printf '<%s>' "${tok[@]}"
+        printf '\n'
     done
 }
 
@@ -48,6 +52,33 @@ load_source() {
 trim() {
     trimmed=${1#"${1%%[![:blank:]]*}"}
     trimmed=${trimmed%"${trimmed##*[![:blank:]]}"}
+}
+
+tokenize() {
+    local rest=$1 word
+    tok=() form=()
+    while [[ -n $rest ]]; do
+        rest=${rest#"${rest%%[![:blank:]]*}"}
+        [[ -n $rest ]] || break
+        if [[ $rest == \"* ]]; then
+            rest=${rest:1}
+            if [[ $rest != *\"* ]]; then source_error 'Unclosed string'; return 1; fi
+            word=${rest%%\"*}
+            rest=${rest:$((${#word}+1))}
+            if [[ $word =~ [[:cntrl:]] ]]; then source_error 'Control character in string'; return 1; fi
+            form+=s
+        else 
+            word=${rest%%[[:blank:]]*}
+            if [[ $word == *\"* ]]; then source_error 'Quotes must start a token'; return 1; fi
+            rest=${rest:${#word}}
+            form+=w
+        fi
+        tok+=("$word")
+        if [[ -n $rest && $rest != [[:blank:]]* ]]; then
+            source_error 'Expected space between tokens'; return 1
+        fi
+    done
+    return 0
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
