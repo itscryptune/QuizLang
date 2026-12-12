@@ -10,3 +10,5 @@
 > I compared read -a with the tokenizer that preserves quoted strings. Added token forms so later grammer checks can distinguish a word form a string.
 
 > I added a question registry and separate istruction list. The parser checks choice questions and unknown question IDs before any player input.
+
+> I connected the validated instruction list to the choice runner. Scoring is updated once for each valid answer; EOF stops without counting the unfinished question.

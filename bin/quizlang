@@ -5,7 +5,7 @@ main() {
     local LC_ALL=C
     source_file=$1
     load_source && parse_program || return 1
-    printf 'Parsed %s: %s questions, %s instructions\n' "$title" "${#q_type[@]}" "${#ops[@]}"
+    run_program
 }
 
 source_error() {
@@ -179,6 +179,93 @@ parse_program() {
     return 0
 }
 
+declare -A state=()
+
+reset_session() {
+    local key
+    state=()
+    for key in score possible asked correct wrong skipped last_correct; do 
+        state[$key]=0
+    done
+    shown_asked=-1
+}
+
+print_totals() {
+    local score=${state[score]} possible=${state[possible]} percent
+    if (( possible == 0 )); then percent='N/A'; else percent="$((100*score/possible))%"; fi
+    printf 'Result: %s/%s points (%s)\n' "$score" "$possible" "$percent" || return 1
+    printf 'Correct: %s/%s questions\n' "${state[correct]}" "${state[asked]}"
+}
+
+show_score() {
+    printf '\n'
+    print_totals
+    shown_asked=${state[asked]}
+}
+
+grade_answer() {
+    local id=$1 response=$2 count=${q_count[$1]}
+    if [[ ! $response =~ ^[1-9]$ ]] || (( response > count )); then return 2; fi
+    [[ $response == "${q_correct[$id]}" ]]
+}
+
+record_result() {
+    local id=$1 result=$2 points=1
+    state[asked]=$((state[asked]+1))
+    state[possible]=$((state[possible]+points))
+    state[last_correct]=0
+    case $result in
+        correct)
+            state[score]=$((state[score]+points))
+            state[correct]=$((state[correct]+1))
+            state[last_correct]=1
+            printf 'Correct! +%s\n' "$points" ;;
+        wrong)
+            state[wrong]=$((state[wrong]+1))
+            printf 'Incorrect.\n' ;;
+        esac
+        return 0
+}
+
+run_question() {
+    local id=$1 i response result status
+    printf '\n%s\n' "${q_prompt[$id]}"
+    for ((i=1; i<=q_count[$id]; i++)); do
+        printf ' %s) %s\n' "$i" "${q_items[$id:$i]}"
+    done
+    while :; do
+        printf 'Answer: '
+        if ! IFS= read -r response && [[ -z $response ]]; then printf '\n'; return 3; fi
+        trim "$response"; response=$trimmed
+        if [[ $response == :quit ]]; then return 3; fi
+        status=0
+        grade_answer "$id" "$response" || status=$?
+        case $status in
+            0) result=correct; break ;;
+            1) result=wrong; break ;;
+            2) printf 'Enter a listed number.\n' ;;
+        esac
+    done
+    record_result "$id" "$result"
+}
+
+run_program() {
+    local pc status
+    reset_session
+    printf '%s\n' "$title"
+    for ((pc=0; pc<${#ops[@]}; pc++)); do
+        line_no=${op_lines[pc]}
+        case ${ops[pc]} in
+            ask)
+                status=0; run_question "${arg1[pc]}" || status=$?
+                if (( status == 3 )); then printf 'Session ended early.\n'; show_score; return 3; fi
+                if (( status != 0 )); then return 1; fi ;;
+            show) show_score ;;
+        esac
+    done
+    if (( shown_asked != state[asked] )); then show_score; fi
+    return 0
+}
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     main "$@"
