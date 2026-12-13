@@ -4,6 +4,7 @@ question planet choice "Which planet is known as the Red Planet?"
     option "Venus"
     option "Mars" correct
     option "Earth"
+    explain "Mars have ironoxide which gives its red look"
 end
 
 question ocean bool "The Pacific is the largest ocean."
@@ -12,6 +13,8 @@ end
 
 question language text "What does HTML stands for?"
     answer "HyperText Markup Language"
+    hint "four words."
+    points 2
 end
 
 ask planet

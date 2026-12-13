@@ -5,7 +5,16 @@ question list choice "Which command lists files?"
     option "cd"
     option "ls" correct
     option "pwd"
+    hint "it has two letters."
+    explain "ls lists directory contents."
+    points 2
+end
+
+question current text "Which command prints the current directory?"
+    answer "pwd"
+    explain "pwd stands for print working directory."
 end
 
 ask list
+ask current
 show score

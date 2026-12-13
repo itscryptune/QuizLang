@@ -14,3 +14,5 @@
 > I connected the validated instruction list to the choice runner. Scoring is updated once for each valid answer; EOF stops without counting the unfinished question.
 
 > I extended the same registory and answer to support Boolean and short-text questions. Added a mixed quiz to exercise all three question types.
+
+> I added the points, hints, explanation and skipping. I reused the integer parser to validate the point values. Partial results exclude unfinished questions. 

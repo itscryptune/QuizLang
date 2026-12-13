@@ -82,6 +82,7 @@ name_ok() {
 
 reset_parser() {
     q_type=() q_prompt=() q_count=() q_correct=() q_items=()
+    q_points=() q_hint=() q_explain=() q_points_set=()
     ops=() arg1=() arg2=() arg3=() op_lines=()
     title= open_question= title_seen=0 program_started=0
 }
@@ -100,7 +101,7 @@ begin_question() {
     if (( ${#q_type[@]} >= 200 )); then source_error 'Too many questions'; return 1; fi
     q_type[$id]=${tok[2]}
     q_prompt[$id]=${tok[3]}
-    q_count[$id]=0 q_correct[$id]=0
+    q_count[$id]=0 q_correct[$id]=0 q_points[$id]=1
     open_question=$id
     return 0    
 }
@@ -117,7 +118,7 @@ add_option() {
         fi
     done
     if [[ $form == wsw ]]; then 
-        if (( q_correct[$id] != 0 )); then source_error 'More than one correct options'; return 1; fi
+        if (( q_correct[$id] != 0 )); then source_error 'More than one correct option'; return 1; fi
         q_correct[$id]=$((count+1))
     fi
     q_count[$id]=$((count+1))
@@ -151,7 +152,8 @@ parse_field() {
             add_option 
             ;;
         answer) add_answer ;;
-        end) [[ $form == w ]] || { source_error 'end takes no arugments'; return 1; }
+        hint|explain|points) add_metadata ;;
+        end) [[ $form == w ]] || { source_error 'end takes no arguments'; return 1; }
             finish_question ;;
         *) source_error "Unknown question field: ${tok[0]}" ;;
     esac
@@ -245,7 +247,7 @@ grade_answer() {
 }
 
 record_result() {
-    local id=$1 result=$2 points=1
+    local id=$1 result=$2 points=${q_points[$1]}
     state[asked]=$((state[asked]+1))
     state[possible]=$((state[possible]+points))
     state[last_correct]=0
@@ -257,14 +259,22 @@ record_result() {
             printf 'Correct! +%s\n' "$points" ;;
         wrong)
             state[wrong]=$((state[wrong]+1))
-            printf 'Incorrect.\n' ;;
+            printf 'Incorrect.\n'
+            show_answer "$id" ;;
+        skipped)
+            state[skipped]=$((state[skipped]+1))
+            printf 'Skipped.\n'
+            show_answer "$id" ;;
         esac
+        if [[ ${q_explain[$id]+yes} ]]; then
+            printf '%s\n' "${q_explain[$id]}"
+        fi
         return 0
 }
 
 run_question() {
     local id=$1 i response result status
-    printf '\n%s\n' "${q_prompt[$id]}"
+    printf '\n%s [%s point(s)]\n' "${q_prompt[$id]}" "${q_points[$id]}"
     case ${q_type[$id]} in 
         choice) 
             for ((i=1; i<=q_count[$id]; i++)); do
@@ -273,16 +283,20 @@ run_question() {
         bool) printf ' true/false\n' ;;
     esac
     while :; do
-        printf 'Answer: '
+        printf 'Answer(? hint, :skip, :quit): '
         if ! IFS= read -r response && [[ -z $response ]]; then printf '\n'; return 3; fi
         trim "$response"; response=$trimmed
-        if [[ $response == :quit ]]; then return 3; fi
+        case $response in 
+            :quit) return 3 ;;
+            :skip) result=skipped; break ;;
+            '?') printf 'Hint: %s\n' "${q_hint[$id]:-No hint available.}"; continue ;;
+        esac
         status=0
         grade_answer "$id" "$response" || status=$?
         case $status in
             0) result=correct; break ;;
             1) result=wrong; break ;;
-            2) printf 'Enter a listed number.\n' ;;
+            2) printf 'Invalid answer; try again.\n' ;;
         esac
     done
     record_result "$id" "$result"
@@ -330,6 +344,67 @@ add_answer() {
     q_items[$id:$((count+1))]=$answer
     return 0   
  }
+
+parse_integer() {
+    local raw=$1 digits sign=1
+    [[ $raw =~ ^[+-]?[0-9]+$ ]] || return 1
+    digits=$raw
+    case $digits in 
+        -*) sign=-1; digits=${digits:1} ;;
+        +*) digits=${digits:1} ;;
+    esac
+    digits=${digits#"${digits%%[!0]*}"}
+    digits=${digits:-0}
+    if (( ${#digits} > 7 )); then return 1; fi
+    number=$(( sign * 10#$digits))
+    (( number >= -1000000 && number <= 1000000 ))
+}
+
+declare -A q_points=() q_hint=() q_explain=() q_points_set=()
+
+add_metadata() {
+    local id=$open_question op=${tok[0]}
+    case $op in 
+        hint|explain) 
+            if [[ $form != ws || -z ${tok[1]-} ]]; then
+                source_error "$op needs quoted text"
+                return 1
+            fi
+            if [[ $op == hint ]]; then
+                if [[ ${q_hint[$id]+yes} ]]; then
+                    source_error 'Duplicate hint'
+                    return 1
+                fi
+                q_hint[$id]=${tok[1]}
+            else
+                if [[ ${q_explain[$id]+yes} ]]; then
+                    source_error 'Duplicate explanation'
+                    return 1
+                fi
+                q_explain[$id]=${tok[1]}
+            fi ;;
+        points)
+            if [[ $form != ww ]] || ! parse_integer "${tok[1]-}" || (( number < 1 || number > 100 )); then
+                source_error 'Points must be 1-100'
+                return 1
+            fi
+            if [[ ${q_points_set[$id]+yes} ]]; then
+                source_error 'Duplicate points'
+                return 1
+            fi
+            q_points[$id]=$number; q_points_set[$id]=1
+            ;;
+    esac
+    return 0
+}
+
+show_answer() {
+    local id=$1 index=1
+    if [[ ${q_type} == choice ]]; then
+        index=${q_correct[$id]}
+    fi
+    printf 'Answer: %s\n' "${q_items[$id:$index]}"
+}
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     main "$@"
