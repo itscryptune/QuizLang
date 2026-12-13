@@ -87,9 +87,13 @@ reset_parser() {
 }
 
 begin_question() {
-    if [[ $form != wwws || ${tok[2]-} != choice || -z ${tok[3]-} ]]; then
-        source_error 'Expected question ID choice "Prompt"'; return 1
+    if [[ $form != wwws || -z ${tok[3]-} ]]; then
+        source_error 'Expected question ID TYPE "Prompt"'; return 1
     fi
+    case ${tok[2]} in 
+        choice|text|bool) ;;
+        *) source_error 'Unknown question type'; return 1 ;;
+    esac            
     local id=${tok[1]}
     if ! name_ok "$id"; then source_error 'Invalid question ID'; return 1; fi
     if [[ ${q_type[$id]+yes} ]]; then source_error "Duplicate question: $id"; return 1; fi
@@ -123,15 +127,30 @@ add_option() {
 
 finish_question() {
     local id=$open_question
-    if (( q_count[$id] < 2 || q_correct[$id] == 0 )); then
-        source_error 'Choice needs 2-9 options and one correct option'; return 1
-    fi
+    case ${q_type[$id]} in
+        choice) 
+            if (( q_count[$id] < 2 || q_correct[$id] == 0 )); then
+                source_error 'Choice needs 2-9 options and one correct option'; return 1
+            fi ;;
+        text|bool) 
+            if (( q_count[$id] == 0 )); then
+                source_error 'Question has no answer'
+            return 1
+            fi ;;
+    esac
     open_question=
 }
 
 parse_field() {
     case ${tok[0]} in 
-        option) add_option ;;
+        option)
+            if [[ ${q_type[$open_question]} != choice ]]; then
+                source_error 'option requires a choice question'
+                return 1
+            fi
+            add_option 
+            ;;
+        answer) add_answer ;;
         end) [[ $form == w ]] || { source_error 'end takes no arugments'; return 1; }
             finish_question ;;
         *) source_error "Unknown question field: ${tok[0]}" ;;
@@ -204,9 +223,25 @@ show_score() {
 }
 
 grade_answer() {
-    local id=$1 response=$2 count=${q_count[$1]}
-    if [[ ! $response =~ ^[1-9]$ ]] || (( response > count )); then return 2; fi
-    [[ $response == "${q_correct[$id]}" ]]
+    local id=$1 response=$2 count=${q_count[$1]} i
+    case ${q_type[$id]} in 
+        choice)
+            if [[ ! $response =~ ^[1-9]$ ]] || (( response > count )); then return 2; fi
+            [[ $response == "${q_correct[$id]}" ]] ;;
+        bool)
+            case ${response,,} in 
+                true|t) response=true ;;
+                false|f) response=false ;;
+                *) return 2 ;;
+            esac
+            [[ $response == "${q_items[$id:1]}" ]] ;;
+        text)
+            [[ -n $response ]] || return 2
+            for ((i=1; i<=count; i++)); do
+                if [[ ${response,,} == "${q_items[$id:$i]}" ]]; then return 0; fi
+            done
+            return 1 ;;
+    esac
 }
 
 record_result() {
@@ -230,9 +265,13 @@ record_result() {
 run_question() {
     local id=$1 i response result status
     printf '\n%s\n' "${q_prompt[$id]}"
-    for ((i=1; i<=q_count[$id]; i++)); do
-        printf ' %s) %s\n' "$i" "${q_items[$id:$i]}"
-    done
+    case ${q_type[$id]} in 
+        choice) 
+            for ((i=1; i<=q_count[$id]; i++)); do
+                printf ' %s) %s\n' "$i" "${q_items[$id:$i]}"
+            done ;;
+        bool) printf ' true/false\n' ;;
+    esac
     while :; do
         printf 'Answer: '
         if ! IFS= read -r response && [[ -z $response ]]; then printf '\n'; return 3; fi
@@ -266,6 +305,31 @@ run_program() {
     if (( shown_asked != state[asked] )); then show_score; fi
     return 0
 }
+
+add_answer() {
+    local id=$open_question count=${q_count[$open_question]} answer=${tok[1]-}
+    case ${q_type[$id]} in
+        choice) source_error 'Use option in a choice question'; return 1 ;;
+        bool)
+            if [[ $form != ww || ( $answer != true && $answer != false ) ]] || (( count != 0 )); then 
+                source_error 'Boolean question needs one answer true or false'; return 1
+            fi ;;
+        text) 
+            if [[ $form != ws ]] || (( count >= 20 )); then 
+                source_error 'Expected quoted answer (max 20)' 
+                return 1 
+            fi
+            trim "$answer"; answer=$trimmed
+            if [[ -z $answer || $answer == '?' || $answer == :skip || $answer == :quit ]]; then
+                source_error 'Empty or reserved text answer'; return 1
+            fi
+            answer=${answer,,} 
+            ;;
+    esac
+    q_count[$id]=$((count+1))
+    q_items[$id:$((count+1))]=$answer
+    return 0   
+ }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     main "$@"

@@ -1,0 +1,20 @@
+quiz "Quick general knowledge"
+
+question planet choice "Which planet is known as the Red Planet?"
+    option "Venus"
+    option "Mars" correct
+    option "Earth"
+end
+
+question ocean bool "The Pacific is the largest ocean."
+    answer true
+end
+
+question language text "What does HTML stands for?"
+    answer "HyperText Markup Language"
+end
+
+ask planet
+ask ocean
+ask language
+show score
