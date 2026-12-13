@@ -22,3 +22,5 @@
 > I added a block stack and jump table. Tested a nested branch and structural errors. Unknown variables are resolved only when an instruction runs.
 
 > I added a example git quiz with two learning paths and a streak. the linux example now uses a score condition
+
+> I added help, version and syntax-only validation. Feedback has optional terminal colors while redirected output stays plain. 

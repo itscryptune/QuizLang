@@ -1,11 +1,41 @@
 #!/usr/bin/env bash
 
 main() {
-    if (( $# !=1 )); then printf 'Usage: quizlang FILE\n' >&2; return 2; fi
-    local LC_ALL=C
+    local LC_ALL=C check_only=0 file= status
+    no_color=0
+    if (( $# == 1 )); then
+        case $1 in
+            --help|h) help_text; return 0 ;;
+            --version) printf 'QuizLang v1.0.0\n'; return 0 ;;
+        esac
+    fi
+    while (( $# )); do
+        case $1 in 
+            --help|h|--version) help_text >&2; return 2 ;;
+            --check) check_only=1; shift ;;
+            --no-color) no_color=1; shift ;;
+            --) shift; break ;;
+            -*) printf 'Unknown options: %s\n' "$1" >&2; return 2 ;;
+            *) break ;;
+        esac
+    done
+    if (( $# != 1 )) || [[ -z $1 ]]; then help_text >&2; return 2; fi
     source_file=$1
     load_source && parse_program || return 1
+    if (( check_only )); then printf 'Syntax OK: %s\n' "$source_file"; return 0; fi
     run_program
+}
+
+help_text() {
+    cat <<'EOF'
+QuizLang - a tiny language for terminal quizzes
+Usage: quizlang [OPTIONS] FILE
+    --check     validate without running
+    --no-color  disable terminal color
+    --help      show usage
+    --version   show version
+    --          end options
+EOF
 }
 
 source_error() {
@@ -301,7 +331,7 @@ run_question() {
         case $response in 
             :quit) return 3 ;;
             :skip) result=skipped; break ;;
-            '?') printf 'Hint: %s\n' "${q_hint[$id]:-No hint available.}"; continue ;;
+            '?') feedback 33 "Hint: {q_hint[$id]:-No hint available.}"; continue ;;
         esac
         status=0
         grade_answer "$id" "$response" || status=$?
@@ -317,7 +347,7 @@ run_question() {
 run_program() {
     local pc=0 status
     reset_session
-    printf '%s\n' "$title"
+    printf 'QuizLang / %s\n' "$title"
     while (( pc < ${#ops[@]} )); do
         line_no=${op_lines[pc]}
         case ${ops[pc]} in
@@ -549,6 +579,15 @@ match_blocks() {
         return 1
     fi
     return 0
+}
+
+feedback() {
+    local color=$1 message=$2
+    if (( ${no_color:-0} == 0 )) && [[ -t 1 && ! ${NO_COLOR+x} ]]; then
+        printf '\033[%sm%s\033[0m\n' "$color" "$message"
+    else
+        printf '%s\n' "$message"
+    fi
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
