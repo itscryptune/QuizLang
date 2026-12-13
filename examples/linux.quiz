@@ -17,4 +17,9 @@ end
 
 ask list
 ask current
+if score >= 2
+    say "Nice work!"
+else 
+    say "Try again after some practice."
+end 
 show score

@@ -1,0 +1,25 @@
+quiz "Confidence check"
+
+question one bool "Bash scripts can contain functions"
+    answer true
+end
+question two bool "Bash arrays always start at index 1"
+    answer false
+end
+
+let streak 0
+ask one 
+if last_correct == 1
+    add streak 1
+else 
+    set streak 0
+end
+ask two
+if last_correct == 1
+    add streak 1
+else 
+    set streak 0
+end 
+say "Your ending streak:"
+show streak 
+show score

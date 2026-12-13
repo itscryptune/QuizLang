@@ -20,3 +20,5 @@
 > I added bounded integer operands and session variables. Built-in counters remain read-only, say and show now work alongside ask.
 
 > I added a block stack and jump table. Tested a nested branch and structural errors. Unknown variables are resolved only when an instruction runs.
+
+> I added a example git quiz with two learning paths and a streak. the linux example now uses a score condition

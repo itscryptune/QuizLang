@@ -1,0 +1,27 @@
+quiz "Git practice"
+
+question basics choice "Which command dispalys repository status"
+    option "git log"
+    option "git status" correct
+    option "git init"
+end
+
+question advanced text "Which command creates a commit?"
+    answer "git commit"
+    points 2
+end
+
+question practice bool "git status changes the files."
+    answer false
+    explain "It only shows working tree status"
+end
+
+ask basics
+if last_correct == 1
+    say "Moving to a harder question."
+    ask advanced
+else
+    say "Let's practice the basics"
+    ask practice
+end
+show score
