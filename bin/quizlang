@@ -133,10 +133,10 @@ finish_question() {
             if (( q_count[$id] < 2 || q_correct[$id] == 0 )); then
                 source_error 'Choice needs 2-9 options and one correct option'; return 1
             fi ;;
-        text|bool) 
+        text|bool)
             if (( q_count[$id] == 0 )); then
                 source_error 'Question has no answer'
-            return 1
+                return 1
             fi ;;
     esac
     open_question=
@@ -160,17 +160,23 @@ parse_field() {
 }
 
 parse_instruction() {
-    local op=${tok[0]} id=${tok[1]-}
+    local op=${tok[0]} first=${tok[1]-} second=${tok[2]-} third=${tok[3]-}
     if (( ${#ops[@]} >= 1000 )); then source_error 'Too many instructions'; return 1; fi
     case $op in
         ask) 
-            if [[ $form != ww ]] || ! name_ok "$id"; then source_error 'Expected ask ID'; return 1; fi
-            if [[ ! ${q_type[$id]+yes} ]]; then source_error "Unknown question: $id"; return 1; fi ;;
+            if [[ $form != ww ]] || ! name_ok "$first"; then source_error 'Expected ask ID'; return 1; fi
+            if [[ ! ${q_type[$first]+yes} ]]; then source_error "Unknown question: $first"; return 1; fi ;;
+        let|set|add)
+            if [[ $form != www ]] || ! name_ok "$first" || ! operand_ok "$second"; then
+                source_error "Expected $op NAME INTEGER_OR_VARIABLE"; return 1
+            fi ;;
+        say) 
+            if [[ $form != ws ]]; then source_error 'Expected say "TEXT"'; return 1; fi ;;
         show) 
-            if [[ $form != ww || $id != score ]]; then source_error 'Expected show score'; return 1; fi ;;
+            if [[ $form != ww ]] || ! name_ok "$first" ; then source_error 'Expected show NAME'; return 1; fi ;;
         *) source_error "Unknown instruction: $op"; return 1 ;;
     esac
-    ops+=("$op"); arg1+=("$id"); arg2+=(""); arg3+=(""); op_lines+=("$line_no")
+    ops+=("$op"); arg1+=("$first"); arg2+=("$second"); arg3+=("$third"); op_lines+=("$line_no")
     return 0
 }
 
@@ -283,7 +289,7 @@ run_question() {
         bool) printf ' true/false\n' ;;
     esac
     while :; do
-        printf 'Answer(? hint, :skip, :quit): '
+        printf 'Answer (? hint, :skip, :quit): '
         if ! IFS= read -r response && [[ -z $response ]]; then printf '\n'; return 3; fi
         trim "$response"; response=$trimmed
         case $response in 
@@ -313,7 +319,13 @@ run_program() {
                 status=0; run_question "${arg1[pc]}" || status=$?
                 if (( status == 3 )); then printf 'Session ended early.\n'; show_score; return 3; fi
                 if (( status != 0 )); then return 1; fi ;;
-            show) show_score ;;
+            let|set|add) change_variable "${ops[pc]}" "${arg1[pc]}" "${arg2[pc]}" || return 1 ;;
+            say) printf '%s\n' "${arg1[pc]}" ;;
+            show)
+                if [[ ${arg1[pc]} == score ]]; then show_score
+                else resolve_operand "${arg1[pc]}" || return 1
+                    printf '%s = %s\n' "${arg1[pc]}" "$number"
+                fi ;;
         esac
     done
     if (( shown_asked != state[asked] )); then show_score; fi
@@ -400,10 +412,63 @@ add_metadata() {
 
 show_answer() {
     local id=$1 index=1
-    if [[ ${q_type} == choice ]]; then
+    if [[ ${q_type[$id]} == choice ]]; then
         index=${q_correct[$id]}
     fi
     printf 'Answer: %s\n' "${q_items[$id:$index]}"
+}
+
+operand_ok() {
+    name_ok "$1" || parse_integer "$1"
+}
+
+resolve_operand() {
+    local operand=$1
+    if name_ok "$operand"; then
+        if [[ ! ${state[$operand]+yes} ]]; then
+            source_error "Unknown variable: $operand"
+            return 1
+        fi
+        number=${state[$operand]}
+    elif ! parse_integer "$operand"; then
+        source_error "Invalid integer: $operand"
+        return 1
+    fi
+    return 0
+}
+
+is_builtin() {
+    case $1 in 
+        score|possible|asked|correct|wrong|skipped|last_correct) return 0 ;;
+    esac
+    return 1
+}
+
+change_variable() {
+    local op=$1 name=$2 operand=$3
+    if is_builtin "$name"; then
+        source_error "Read-only variable: $name"
+        return 1
+    fi
+    if [[ $op == let ]]; then
+        if [[ ${state[$name]+yes} ]]; then 
+            source_error "Already declared: $name"
+            return 1
+        fi
+    elif [[ ! ${state[$name]+yes} ]]; then
+        source_error "Unknown variable: $name"
+        return 1
+    fi
+    resolve_operand "$operand" || return 1
+    if [[ $op == add ]]; then
+        number=$(( ${state[$name]} + number ))
+    fi
+    if (( number < -1000000 || number > 1000000 )); then
+        source_error 'Variable out of range'
+        return 1
+    fi
+    state[$name]=$number
+    return 0
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

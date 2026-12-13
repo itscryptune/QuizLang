@@ -16,3 +16,5 @@
 > I extended the same registory and answer to support Boolean and short-text questions. Added a mixed quiz to exercise all three question types.
 
 > I added the points, hints, explanation and skipping. I reused the integer parser to validate the point values. Partial results exclude unfinished questions. 
+
+> I added bounded integer operands and session variables. Built-in counters remain read-only, say and show now work alongside ask.
