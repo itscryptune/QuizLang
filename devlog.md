@@ -18,3 +18,5 @@
 > I added the points, hints, explanation and skipping. I reused the integer parser to validate the point values. Partial results exclude unfinished questions. 
 
 > I added bounded integer operands and session variables. Built-in counters remain read-only, say and show now work alongside ask.
+
+> I added a block stack and jump table. Tested a nested branch and structural errors. Unknown variables are resolved only when an instruction runs.

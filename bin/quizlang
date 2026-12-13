@@ -170,6 +170,12 @@ parse_instruction() {
             if [[ $form != www ]] || ! name_ok "$first" || ! operand_ok "$second"; then
                 source_error "Expected $op NAME INTEGER_OR_VARIABLE"; return 1
             fi ;;
+        if)
+            if [[ $form != wwww ]] || ! operand_ok "$first" || ! comparison_ok "$second" || ! operand_ok "$third"; then
+                source_error 'Expected if OPERAND OP OPERAND'; return 1
+            fi ;;
+        else|end) 
+            if [[ $form != w ]]; then source_error "$op takes no arguments"; return 1; fi ;;
         say) 
             if [[ $form != ws ]]; then source_error 'Expected say "TEXT"'; return 1; fi ;;
         show) 
@@ -203,7 +209,7 @@ parse_program() {
     done
     if (( ! title_seen )); then line_no=1; source_error 'Missing quiz title'; return 1; fi
     if [[ -n $open_question ]]; then source_error "Missing end for $open_question"; return 1; fi
-    return 0
+    match_blocks
 }
 
 declare -A state=()
@@ -309,16 +315,21 @@ run_question() {
 }
 
 run_program() {
-    local pc status
+    local pc=0 status
     reset_session
     printf '%s\n' "$title"
-    for ((pc=0; pc<${#ops[@]}; pc++)); do
+    while (( pc < ${#ops[@]} )); do
         line_no=${op_lines[pc]}
         case ${ops[pc]} in
             ask)
                 status=0; run_question "${arg1[pc]}" || status=$?
                 if (( status == 3 )); then printf 'Session ended early.\n'; show_score; return 3; fi
                 if (( status != 0 )); then return 1; fi ;;
+            if) 
+                compare_values "${arg1[pc]}" "${arg2[pc]}" "${arg3[pc]}" || return 1
+                if (( ! condition )); then pc=${jumps[pc]}; continue; fi ;;
+            else) pc=${jumps[pc]}; continue ;;
+            end) ;;
             let|set|add) change_variable "${ops[pc]}" "${arg1[pc]}" "${arg2[pc]}" || return 1 ;;
             say) printf '%s\n' "${arg1[pc]}" ;;
             show)
@@ -327,6 +338,7 @@ run_program() {
                     printf '%s = %s\n' "${arg1[pc]}" "$number"
                 fi ;;
         esac
+        ((pc+=1))
     done
     if (( shown_asked != state[asked] )); then show_score; fi
     return 0
@@ -468,6 +480,74 @@ change_variable() {
         return 1
     fi
     state[$name]=$number
+    return 0
+}
+
+comparison_ok() {
+    case $1 in 
+        '=='|'!='|'<'|'<='|'>'|'>=') return 0 ;;
+    esac
+    return 1
+}
+
+compare_values() {
+    local first=$1 op=$2 second=$3 left
+    resolve_operand "$first" || return 1
+    left=$number
+    resolve_operand "$second" || return 1
+    condition=0
+    case $op in 
+        '==') if (( left == number )); then condition=1; fi ;;
+        '!=') if (( left != number )); then condition=1; fi ;;
+        '<') if (( left < number )); then condition=1; fi ;;
+        '<=') if (( left <= number )); then condition=1; fi ;;
+        '>') if (( left > number )); then condition=1; fi ;;
+        '>=') if (( left >= number )); then condition=1; fi ;;
+    esac
+    return 0
+}
+
+match_blocks() {
+    local i top start split
+    local -a stack=() alternatives=()
+    jumps=()
+    for ((i=0; i<${#ops[@]}; i++)); do
+        line_no=${op_lines[i]}
+        case ${ops[i]} in 
+            if)
+                if (( ${#stack[@]} >= 16 )); then 
+                    source_error 'Conditional nesting limit exceeded'
+                    return 1
+                fi
+                stack+=("$i") ;;
+            else|end)
+                if (( ${#stack[@]} == 0 )); then
+                    source_error "Unmatched ${ops[i]}"
+                    return 1
+                fi
+                top=$((${#stack[@]}-1)); start=${stack[top]}
+                if [[ ${ops[i]} == else ]]; then
+                    if [[ ${alternatives[start]+yes} ]]; then
+                        source_error 'Duplicate else'
+                        return 1
+                    fi
+                    alternatives[start]=$i
+                else
+                    if [[ ${alternatives[start]+yes} ]]; then
+                        split=${alternatives[start]}
+                        jumps[start]=$((split+1)); jumps[split]=$((i+1))
+                    else
+                        jumps[start]=$((i+1))
+                    fi
+                    unset 'stack[top]'
+                fi ;;
+        esac
+    done
+    if (( ${#stack[@]} )); then
+        start=${stack[${#stack[@]}-1]}; line_no=${op_lines[start]}
+        source_error 'if block is missing end'
+        return 1
+    fi
     return 0
 }
 
