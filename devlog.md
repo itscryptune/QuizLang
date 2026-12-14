@@ -26,3 +26,5 @@
 > I added help, version and syntax-only validation. Feedback has optional terminal colors while redirected output stays plain. 
 
 > I added opt-in reports for complete and partial sessions. Reports omit typed answers and refuse existing files. Also added check-only mode which never writes one.
+
+> I added isolated parser fixtures and scripted answer sequences for the three question types. Tests check output and exit statuses rather than relying on visual inspection.
