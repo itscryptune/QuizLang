@@ -32,3 +32,5 @@
 > I expanded the regression tests to cover nested branches, integer boundaries, malformed input, command line errors and report handling. 
 
 > I added local and tagged remote installation paths. Local checks use isolated homes and protect existing commands. Remote installation is still pending the real release. Also made sure that `QuizLang v1.0.0` stays consistent in all files. 
+
+> I added small terminal formatting helpers and a startup header showing the source and question definitions. Kept the existing colour fallback.

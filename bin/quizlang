@@ -318,14 +318,14 @@ record_result() {
             state[score]=$((state[score]+points))
             state[correct]=$((state[correct]+1))
             state[last_correct]=1
-            printf 'Correct! +%s\n' "$points" ;;
+            feedback 32 "Correct! +$points" ;;
         wrong)
             state[wrong]=$((state[wrong]+1))
-            printf 'Incorrect.\n'
+            feedback 31 "Incorrect."
             show_answer "$id" ;;
         skipped)
             state[skipped]=$((state[skipped]+1))
-            printf 'Skipped.\n'
+            feedback 33 'Skipped.\n'
             show_answer "$id" ;;
         esac
         if [[ ${q_explain[$id]+yes} ]]; then
@@ -370,7 +370,7 @@ run_question() {
 run_program() {
     local pc=0 status
     reset_session
-    printf 'QuizLang / %s\n' "$title"
+    start_quiz
     while (( pc < ${#ops[@]} )); do
         line_no=${op_lines[pc]}
         case ${ops[pc]} in
@@ -629,6 +629,26 @@ write_report() (
         for row in "${report_rows[@]}"; do  printf '%s\n' "$row" || return 1; done
     } > "$target" || { source_error 'Could not write report'; return 1; }
 )
+
+separator() {
+    printf '%s\n' '-----------------------------------------------'
+}
+
+live_score() {
+    printf 'Score: %s/%s\n' "${state[score]}" "${state[possible]}"
+}
+
+start_quiz() {
+    local path=$source_file
+    if [[ $path =~ [[:cntrl:]] ]]; then printf -v path '%q' "$path"; fi
+    feedback 32 'QuizLang_'
+    printf 'Write. Run. Answer.\n'
+    separator
+    printf '%s\nSource: %s\n' "$title" "$path"
+    printf 'Questions defined: %s\n\n' "${#q_type[@]}"
+    printf 'Type ? for a hint, :skip to skip or :quit to exit.\n'
+    printf 'Starting quiz...\n'
+}
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     trap 'exit 130' INT
