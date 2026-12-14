@@ -708,7 +708,7 @@ show_results() {
     printf 'End of quiz.\n'
 }
 
-fixed_scren=0
+fixed_screen=0
 saved_tty=
 
 terminal_restore() {
@@ -716,46 +716,86 @@ terminal_restore() {
         stty "$saved_tty" || return 1
         saved_tty=
     fi
-    fixed_scren=0
+    fixed_screen=0
     return 0
 }
 
 terminal_setup() {
-    fixed_scren=0
+    fixed_screen=0
     [[ -t 0 && -t 1 && ${TERM:-dumb} != dumb ]] || return 0
     if ! command -v stty >/dev/null; then
         printf 'Fixed screen requires stty.\n' >&2; return 1
     fi
     saved_tty=$(stty -g) || return 1
-    if ! stty -echo -icanon min 1 time 0 isig; then 
+    if ! stty isig; then 
         terminal_restore
         return 1
     fi
-    fixed_scren=1
+    fixed_screen=1
     return 0
 }
 
 read_key() {
     local part i
     key=
-    IFS= read -r -s -N 1 key || return 3
+    IFS= read -rsn1 key || return 3
+    if [[ -z $key ]]; then key=$'\n'; fi
     if [[ $key == $'\004' ]]; then return 3; fi
-    if [[ $key == $'\033' ]]; then return 0; fi
+    if [[ $key != $'\033' ]]; then return 0; fi
     key=
-    IFS= read -r -s -N 1 -t 0.05 part || return 0
+    IFS= read -rsn1 -t 0.15 part || return 0
     case $part in
         '['|'O')
             for ((i=0; i<32; i++)); do
-                IFS= read -r -s -N 1 -t 0.05 part || break
+                IFS= read -rsn1 -t 0.15 part || break
                 if [[ $part == [@-~] ]]; then
                     if [[ $part == M && $i == 0 ]]; then
-                        IFS= read -r -s -N 3 -t 0.05 part || :
+                        IFS= read -rsn3 -t 0.15 part || :
                     fi
                     break
                 fi
             done ;;
     esac
     return 0
+}
+
+draw_input() {
+    local visible=$typed_answer
+    local room=$(((screen_cols-12)/2))
+    if (( ${#visible} > room )); then
+        visible="...${visible: -room}"
+    fi
+    printf '\r\033[KAnswer: %s' "$visible"
+}
+
+read_fixed_answer() {
+    local LC_ALL=${input_locale:-C}
+    typed_answer=
+    draw_input
+    while read_key; do
+        case $key in
+            $'\n'|$'\r') printf '\n'; return 0 ;;
+            $'\177'|$'\b') typed_answer=${typed_answer%?} ;;
+            '') continue ;;
+            [[:print:]])
+                if (( ${#typed_answer} < 4096 )); then typed_answer+=$key; fi ;;
+            *) continue ;;
+        esac
+        draw_input
+    done
+    printf '\n'
+    return 3
+}
+
+pause_screen() {
+    printf '\nPress Enter to continue...'
+    while read_key; do
+        case $key in
+            $'\n'|$'\r') printf '\n'; return 0 ;;
+        esac
+    done
+    printf '\n'
+    return 3
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

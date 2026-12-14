@@ -40,3 +40,5 @@
 > I added a score bar and a dedicated completion and early exit screen. I retained the existing text report totals and kept the intermediate show score insturctions useful.
 
 > I explored redrawing the terminal and added helpers to save and restore input settings. Added a key reader that consumes common arrow escape sequence. The quiz runner is not connected to the new input yet.
+
+> The answer editor was in place, but the scratch prompt was not accepting my typing in Git Bash. I decided to use Bash's single character read instead of setting nancanonical mode for whole session. Kept the existing answer buffer and terminal cleanup.
