@@ -44,3 +44,5 @@
 > The answer editor was in place, but the scratch prompt was not accepting my typing in Git Bash. I decided to use Bash's single character read instead of setting nancanonical mode for whole session. Kept the existing answer buffer and terminal cleanup.
 
 > I added a page renderer that checks terminal dimensions. kept the question header and menu separate from scoring and reused the tested answer editor.
+
+> I separated score updates from display then connected the fixed question and review pages. Program messages and score snapshots get thier own page. The final summary is drawn once. The terminal mode is restored before reports are written.

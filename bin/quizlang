@@ -6,6 +6,7 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) ))
 fi
 
 main() {
+    local input_locale=${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}
     local LC_ALL=C check_only=0 report_path= status=0
     no_color=0
     if (( $# == 1 )); then
@@ -37,7 +38,12 @@ main() {
     if [[ -n $report_path && ( -e $report_path || -L $report_path ) ]]; then
         printf 'Report path already exists\n' >&2; return 1
     fi
+    terminal_setup || return 1
     run_program || status=$?
+    if (( status == 0 || status == 3 )); then
+        draw_page show_results "$status" || status=1
+    fi
+    terminal_restore || return 1
     if [[ -n $report_path ]] && (( status == 0 || status == 3 )); then
         write_report "$report_path" "$status" || { printf 'Report was not saved.\n' >&2; return 1; }
     fi
@@ -314,8 +320,7 @@ grade_answer() {
 }
 
 record_result() {
-    local id=$1 result=$2 points=${q_points[$1]} unit=point
-    if (( points != 1 )); then unit=points; fi
+    local id=$1 result=$2 points=${q_points[$1]} earned=0
     state[asked]=$((state[asked]+1))
     state[possible]=$((state[possible]+points))
     state[last_correct]=0
@@ -324,89 +329,88 @@ record_result() {
             state[score]=$((state[score]+points))
             state[correct]=$((state[correct]+1))
             state[last_correct]=1
-            feedback 32 "Correct! +$points $unit" ;;
-        wrong)
-            state[wrong]=$((state[wrong]+1))
-            feedback 31 "Incorrect. +0 points"
-            show_answer "$id" ;;
-        skipped)
-            state[skipped]=$((state[skipped]+1))
-            feedback 33 'Skipped. +0 points'
-            show_answer "$id" ;;
+            earned=$points ;;
+        wrong) state[wrong]=$((state[wrong]+1)) ;;
+        skipped) state[skipped]=$((state[skipped]+1)) ;;
         esac
-        if [[ ${q_explain[$id]+yes} ]]; then
-            printf '%s\n' "${q_explain[$id]}"
-        fi
-        local earned=0
-        if [[ $result == correct ]]; then earned=$points; fi
         report_rows+=("$id: $result ($earned/$points points)")
-        live_score
         return 0
 }
 
 run_question() {
-    local id=$1 i response result status
-    question_header "$id"
-    case ${q_type[$id]} in 
-        choice) 
-            for ((i=1; i<=q_count[$id]; i++)); do
-                printf ' %s. %s\n' "$i" "${q_items[$id:$i]}"
-            done ;;
-        bool) printf '  [T] True    [F] False\n' ;;
-    esac
-    printf '\n'
-    separator
-    printf '? Hint  :skip Skip  :quit Exit\n'
+    local id=$1 i response result status notice=
+    local ordinal=$((state[asked]+1))
+    if (( ! fixed_screen )); then question_view "$id" "$ordinal"; fi
     while :; do
-        printf 'Answer: '
-        if ! IFS= read -r response && [[ -z $response ]]; then printf '\n'; return 3; fi
-        if [[ ! -t 0 || ! -t 1 ]]; then printf '\n'; fi
+        if (( fixed_screen )); then
+            draw_page question_view "$id" "$ordinal" "$notice" || return 1
+            read_fixed_answer || return $?
+            response=$typed_answer
+        else
+            printf 'Answer: '
+            if ! IFS= read -r response && [[ -z $response ]]; then
+                printf '\n'; return 3
+            fi
+            printf '\n'
+        fi
         trim "$response"; response=$trimmed
         case $response in 
             :quit) return 3 ;;
             :skip) result=skipped; break ;;
-            '?') feedback 33 "Hint: ${q_hint[$id]:-No hint available.}"; continue ;;
+            '?') 
+                notice="Hint: ${q_hint[$id]:-No hint available.}"
+                if (( ! fixed_screen )); then feedback 33 "$notice"; fi 
+                continue ;;
         esac
         status=0
         grade_answer "$id" "$response" || status=$?
         case $status in
             0) result=correct; break ;;
             1) result=wrong; break ;;
-            2) printf 'Invalid answer; try again.\n' ;;
+            2) 
+                notice='Invalid answer; try again.'
+                if (( ! fixed_screen )); then feedback 33 "$notice"; fi ;;
         esac
     done
     record_result "$id" "$result"
+    if (( fixed_screen )); then
+        draw_page question_review "$id" "$ordinal" "$result" || return 1
+        pause_screen || return $?
+    else
+        result_feedback "$id" "$result"
+    fi
+    return 0
 }
 
 run_program() {
     local pc=0 status
     reset_session
-    start_quiz
+    draw_page start_quiz || return 1
+    if (( fixed_screen )); then pause_screen || return $?; fi
     while (( pc < ${#ops[@]} )); do
         line_no=${op_lines[pc]}
         case ${ops[pc]} in
             ask)
-                status=0; run_question "${arg1[pc]}" || status=$?
-                if (( status == 3 )); then show_results 3; return 3; fi
-                if (( status != 0 )); then return 1; fi ;;
+                status=0
+                run_question "${arg1[pc]}" || status=$?
+                if (( status != 0 )); then return "$status"; fi ;;
             if) 
                 compare_values "${arg1[pc]}" "${arg2[pc]}" "${arg3[pc]}" || return 1
                 if (( ! condition )); then pc=${jumps[pc]}; continue; fi ;;
             else) pc=${jumps[pc]}; continue ;;
             end) ;;
             let|set|add) change_variable "${ops[pc]}" "${arg1[pc]}" "${arg2[pc]}" || return 1 ;;
-            say) printf '%s\n' "${arg1[pc]}" ;;
+            say) program_message "${arg1[pc]}" || return $? ;; 
             show)
                 if [[ ${arg1[pc]} == score ]]; then
-                    if (( pc+1 < ${#ops[@]} )); then show_score; fi
+                    if (( pc+1 < ${#ops[@]} )); then score_snapshot || return $?; fi
                 else 
                     resolve_operand "${arg1[pc]}" || return 1
-                    printf '%s = %s\n' "${arg1[pc]}" "$number"
+                    program_message "${arg1[pc]} = $number" || return $?
                 fi ;;
         esac
         ((pc+=1))
     done
-    show_results 0
     return 0
 }
 
@@ -694,7 +698,8 @@ print_score_line() {
 
 show_results() {
     local status=$1
-    printf '\nQuizLang / %s\n' "$title"
+    feedback 32 'QuizLang_'
+    printf 'Write. Run. Answer.\n%s\n' "$title"
     separator
     if (( status == 3 )); then
         feedback 33 'SESSION ENDED EARLY'
@@ -844,7 +849,58 @@ question_view() {
     return 0 
 }
 
+result_feedback() {
+    local id=$1 result=$2 points=${q_points[$1]} unit=point
+    if (( points != 1 )); then unit=points; fi
+    case $result in
+        correct) feedback 32 "Correct! +$points $unit" ;;
+        wrong) 
+            feedback 31 'Incorrect. +0 points'
+            show_answer "$id" ;;
+        skipped)
+            feedback 33 'Skipped. +0 points'
+            show_answer "$id" ;;
+    esac
+    if [[ ${q_explain[$id]+yes} ]]; then
+        printf '%s\n' "${q_explain[$id]}"
+    fi
+    if (( ! fixed_screen )); then live_score; fi
+    return 0
+}
+
+question_review() {
+    question_header "$1" "$2"
+    question_menu "$1"
+    separator
+    result_feedback "$1" "$3"
+}
+
+message_view() {
+    feedback 32 'QuizLang_'
+    printf '%s\n' "$title"
+    live_score
+    separator
+    printf '%s\n' "$1"
+}
+
+program_message() {
+    if (( fixed_screen )); then
+        draw_page message_view "$1" || return 1
+        pause_screen
+    else
+        printf '%s\n' "$1"
+    fi
+}
+
+score_snapshot() {
+    draw_page show_score || return 1
+    if (( fixed_screen )); then pause_screen; else return 0; fi
+}
+
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    trap 'terminal_restore' EXIT
     trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
     main "$@"
 fi
