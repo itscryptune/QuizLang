@@ -36,3 +36,5 @@
 > I added small terminal formatting helpers and a startup header showing the source and question definitions. Kept the existing colour fallback.
 
 > I added numbered question headers, a live score and a separate line for response controls. I updated the feedback labels and the tests that checks them.
+
+> I added a score bar and a dedicated completion and early exit screen. I retained the existing text report totals and kept the intermediate show score insturctions useful.

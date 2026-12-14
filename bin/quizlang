@@ -269,21 +269,17 @@ reset_session() {
     for key in score possible asked correct wrong skipped last_correct; do 
         state[$key]=0
     done
-    shown_asked=-1
     report_rows=()
 }
 
 print_totals() {
-    local score=${state[score]} possible=${state[possible]} percent
-    if (( possible == 0 )); then percent='N/A'; else percent="$((100*score/possible))%"; fi
-    printf 'Result: %s/%s points (%s)\n' "$score" "$possible" "$percent" || return 1
+    print_score_line || return 1
     printf 'Correct: %s/%s questions\n' "${state[correct]}" "${state[asked]}"
 }
 
 show_score() {
     printf '\n'
     print_totals
-    shown_asked=${state[asked]}
 }
 
 grade_answer() {
@@ -309,7 +305,7 @@ grade_answer() {
 }
 
 record_result() {
-    local id=$1 result=$2 points=${q_points[$1]}
+    local id=$1 result=$2 points=${q_points[$1]} unit=point
     if (( points != 1 )); then unit=points; fi
     state[asked]=$((state[asked]+1))
     state[possible]=$((state[possible]+points))
@@ -326,7 +322,7 @@ record_result() {
             show_answer "$id" ;;
         skipped)
             state[skipped]=$((state[skipped]+1))
-            feedback 33 'Skipped. +0 points\n'
+            feedback 33 'Skipped. +0 points'
             show_answer "$id" ;;
         esac
         if [[ ${q_explain[$id]+yes} ]]; then
@@ -382,7 +378,7 @@ run_program() {
         case ${ops[pc]} in
             ask)
                 status=0; run_question "${arg1[pc]}" || status=$?
-                if (( status == 3 )); then printf 'Session ended early.\n'; show_score; return 3; fi
+                if (( status == 3 )); then show_results 3; return 3; fi
                 if (( status != 0 )); then return 1; fi ;;
             if) 
                 compare_values "${arg1[pc]}" "${arg2[pc]}" "${arg3[pc]}" || return 1
@@ -392,14 +388,16 @@ run_program() {
             let|set|add) change_variable "${ops[pc]}" "${arg1[pc]}" "${arg2[pc]}" || return 1 ;;
             say) printf '%s\n' "${arg1[pc]}" ;;
             show)
-                if [[ ${arg1[pc]} == score ]]; then show_score
-                else resolve_operand "${arg1[pc]}" || return 1
+                if [[ ${arg1[pc]} == score ]]; then
+                    if (( pc+1 < ${#ops[@]} )); then show_score; fi
+                else 
+                    resolve_operand "${arg1[pc]}" || return 1
                     printf '%s = %s\n' "${arg1[pc]}" "$number"
                 fi ;;
         esac
         ((pc+=1))
     done
-    if (( shown_asked != state[asked] )); then show_score; fi
+    show_results 0
     return 0
 }
 
@@ -657,13 +655,48 @@ start_quiz() {
 }
 
 question_header() {
-    local id=$1 point=${q_points[$1]} unit=POINT
+    local id=$1 points=${q_points[$1]} unit=POINT
     if (( points != 1 )); then unit=POINTS; fi
     printf '\nQuizLang / %s\n' "$title"
     live_score
     separator
     printf 'QUESTION %02d - %s %s\n' "$((state[asked]+1))" "$points" "$unit"
     printf '%s\n\n' "${q_prompt[$id]}"
+}
+
+print_progress() {
+    local width=20 filled=0 i bar=
+    if (( state[possible] > 0 )); then
+        filled=$((width*state[score]/state[possible]))
+    fi
+    for ((i=0; i<width; i++)); do
+        if (( i < filled )); then bar+='#'; else bar+='-'; fi
+    done
+    printf '[%s]\n' "$bar"
+}
+
+print_score_line() {
+    local score=${state[score]} possible=${state[possible]} percent
+    if (( possible == 0 )); then percent='N/A'; else percent="$((100*score/possible))%"; fi
+    printf 'Result: %s/%s points (%s)\n' "$score" "$possible" "$percent"
+}
+
+show_results() {
+    local status=$1
+    printf '\nQuizLang / %s\n' "$title"
+    separator
+    if (( status == 3 )); then
+        feedback 33 'SESSION ENDED EARLY'
+    else
+        feedback 32 'QUIZ COMPLETE'
+    fi
+    print_score_line
+    print_progress
+    printf '\nQuestions answered: %s\n' "$((state[asked]-state[skipped]))"
+    printf 'Correct: %s/%s questions\n' "${state[correct]}" "${state[asked]}"
+    printf 'Incorrect: %s\nSkipped: %s\n' "${state[wrong]}" "${state[skipped]}"
+    separator
+    printf 'End of quiz.\n'
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
