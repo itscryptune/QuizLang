@@ -34,3 +34,5 @@
 > I added local and tagged remote installation paths. Local checks use isolated homes and protect existing commands. Remote installation is still pending the real release. Also made sure that `QuizLang v1.0.0` stays consistent in all files. 
 
 > I added small terminal formatting helpers and a startup header showing the source and question definitions. Kept the existing colour fallback.
+
+> I added numbered question headers, a live score and a separate line for response controls. I updated the feedback labels and the tests that checks them.

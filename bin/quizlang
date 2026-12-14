@@ -310,6 +310,7 @@ grade_answer() {
 
 record_result() {
     local id=$1 result=$2 points=${q_points[$1]}
+    if (( points != 1 )); then unit=points; fi
     state[asked]=$((state[asked]+1))
     state[possible]=$((state[possible]+points))
     state[last_correct]=0
@@ -318,14 +319,14 @@ record_result() {
             state[score]=$((state[score]+points))
             state[correct]=$((state[correct]+1))
             state[last_correct]=1
-            feedback 32 "Correct! +$points" ;;
+            feedback 32 "Correct! +$points $unit" ;;
         wrong)
             state[wrong]=$((state[wrong]+1))
-            feedback 31 "Incorrect."
+            feedback 31 "Incorrect. +0 points"
             show_answer "$id" ;;
         skipped)
             state[skipped]=$((state[skipped]+1))
-            feedback 33 'Skipped.\n'
+            feedback 33 'Skipped. +0 points\n'
             show_answer "$id" ;;
         esac
         if [[ ${q_explain[$id]+yes} ]]; then
@@ -334,22 +335,27 @@ record_result() {
         local earned=0
         if [[ $result == correct ]]; then earned=$points; fi
         report_rows+=("$id: $result ($earned/$points points)")
+        live_score
         return 0
 }
 
 run_question() {
     local id=$1 i response result status
-    printf '\n%s [%s point(s)]\n' "${q_prompt[$id]}" "${q_points[$id]}"
+    question_header "$id"
     case ${q_type[$id]} in 
         choice) 
             for ((i=1; i<=q_count[$id]; i++)); do
-                printf ' %s) %s\n' "$i" "${q_items[$id:$i]}"
+                printf ' %s. %s\n' "$i" "${q_items[$id:$i]}"
             done ;;
-        bool) printf ' true/false\n' ;;
+        bool) printf '  [T] True    [F] False\n' ;;
     esac
+    printf '\n'
+    separator
+    printf '? Hint  :skip Skip  :quit Exit\n'
     while :; do
-        printf 'Answer (? hint, :skip, :quit): '
+        printf 'Answer: '
         if ! IFS= read -r response && [[ -z $response ]]; then printf '\n'; return 3; fi
+        if [[ ! -t 0 || ! -t 1 ]]; then printf '\n'; fi
         trim "$response"; response=$trimmed
         case $response in 
             :quit) return 3 ;;
@@ -480,7 +486,7 @@ show_answer() {
     if [[ ${q_type[$id]} == choice ]]; then
         index=${q_correct[$id]}
     fi
-    printf 'Answer: %s\n' "${q_items[$id:$index]}"
+    printf 'Correct answer: %s\n' "${q_items[$id:$index]}"
 }
 
 operand_ok() {
@@ -648,6 +654,16 @@ start_quiz() {
     printf 'Questions defined: %s\n\n' "${#q_type[@]}"
     printf 'Type ? for a hint, :skip to skip or :quit to exit.\n'
     printf 'Starting quiz...\n'
+}
+
+question_header() {
+    local id=$1 point=${q_points[$1]} unit=POINT
+    if (( points != 1 )); then unit=POINTS; fi
+    printf '\nQuizLang / %s\n' "$title"
+    live_score
+    separator
+    printf 'QUESTION %02d - %s %s\n' "$((state[asked]+1))" "$points" "$unit"
+    printf '%s\n\n' "${q_prompt[$id]}"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

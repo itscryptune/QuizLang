@@ -33,7 +33,7 @@ status 0 --help
 contains 'Usage:'
 status 0 --check "$ROOT/examples/linux.quiz" </dev/null
 contains 'Syntax OK:'
-absent 'Answer ('
+absent 'Answer:'
 
 printf '# comment\r\n quiz "C# basics"\r\nsay "literal #"' > "$FILE"
 status 0 "$FILE"
@@ -92,7 +92,7 @@ contains 'Correct: 2/2 questions'
 
 status 0 "$ROOT/examples/linux.quiz" <<< $'1\nwrong'
 contains '0/3 points (0%)'
-contains 'Answer: ls' 
+contains 'Correct answer: ls' 
 
 status 0 "$ROOT/examples/linux.quiz" <<< $':skip\npwd'
 contains 'Skipped.'
