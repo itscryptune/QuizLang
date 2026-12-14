@@ -24,3 +24,5 @@
 > I added a example git quiz with two learning paths and a streak. the linux example now uses a score condition
 
 > I added help, version and syntax-only validation. Feedback has optional terminal colors while redirected output stays plain. 
+
+> I added opt-in reports for complete and partial sessions. Reports omit typed answers and refuse existing files. Also added check-only mode which never writes one.
