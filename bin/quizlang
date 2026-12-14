@@ -665,11 +665,13 @@ start_quiz() {
 
 question_header() {
     local id=$1 points=${q_points[$1]} unit=POINT
+    local ordinal=${2:-$((state[asked]+1))}
     if (( points != 1 )); then unit=POINTS; fi
-    printf '\nQuizLang / %s\n' "$title"
+    feedback 32 'QuizLang_'
+    printf 'Write. Run. Answer.\n%s\n' "$title"
     live_score
     separator
-    printf 'QUESTION %02d - %s %s\n' "$((state[asked]+1))" "$points" "$unit"
+    printf 'QUESTION %02d - %s %s\n' "$ordinal" "$points" "$unit"
     printf '%s\n\n' "${q_prompt[$id]}"
 }
 
@@ -796,6 +798,50 @@ pause_screen() {
     done
     printf '\n'
     return 3
+}
+
+draw_page() {
+    if (( ! fixed_screen )); then "$@"; return $?; fi
+    local rows cols content line used=3
+    read -r rows cols < <(stty size) || return 1
+    if [[ ! $rows =~ ^[0-9]+$ || ! $cols =~ ^[0-9]+$ ]] ||
+        (( cols < 48 || rows == 0 )); then
+        printf 'QuizLang needs a terminal at least 48 columns wide.\n' >&2
+        return 1
+    fi
+    screen_cols=$cols
+    content=$("$@") || return 1
+    while IFS= read -r line; do
+        used=$((used+${#line}/(cols-1)+1))
+    done <<< "$content"
+    if (( used > rows )); then
+        printf 'Quiz screen does not fit; enlarge the terminal and rerun.\n' >&2
+        return 1
+    fi
+    printf '\033[2J\033[H'
+    "$@"
+}
+
+question_menu() {
+    local id=$1 i
+    case ${q_type[$id]} in
+        choice)
+            for ((i=1; i<=q_count[$id]; i++)); do
+                printf ' %s. %s\n' "$i" "${q_items[$id:$i]}"
+            done ;;
+        bool) printf '  [T] True    [F] False\n' ;;
+    esac
+}
+
+question_view() {
+    local id=$1 ordinal=$2 notice=${3-}
+    question_header "$id" "$ordinal"
+    question_menu "$id"
+    printf '\n'
+    separator
+    printf '? Hint  :skip Skip  :quit Exit\n'
+    if [[ -n $notice ]]; then feedback 33 "$notice"; fi
+    return 0 
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
