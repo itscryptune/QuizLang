@@ -58,6 +58,8 @@ grep -Fq 'Control character' "$TMP/err" || fail control
 status 1 "$TMP/missing.quiz"
 status 1 "$TMP"
 
+#Test invalid question definitions
+
 bad_source 'quiz "X"' 'question q choice "Q"' 'option "A" correct' 'end'
 bad_source 'quiz "X"' 'question q choice "Q"' 'option "A"' 'option "B"' 'end'
 bad_source 'quiz "X"' 'question q choice "Q"' 'option "A" correct' 'option "B" correct' 'end'
@@ -79,6 +81,8 @@ bad_source 'quiz "X"' 'say "run"' 'question q bool "Q"' 'answer true' 'end'
 bad_source 'quiz "X"' 'question q bool "Q"' 'answer true' 'end' 'ask q' 'ask missing'
 status 1 "$FILE" </dev/null
 absent 'Answer ('
+
+# Test scoring and interaction 
 
 status 0 "$ROOT/examples/linux.quiz" <<< $'x\n?\n?\n2\n PWD '
 contains 'Invalid answer'
@@ -117,3 +121,111 @@ contains '0/0 points (N/A)'
 fixture 'quiz "Text"' 'question q text "Q"' 'answer "One"' 'answer "Two"' 'end' 'ask q'
 status 0 "$FILE" <<< ' TWO '
 contains '1/1 points' 
+
+# Testing branching and numeric boundaries
+
+status 0 "$ROOT/examples/adaptive.quiz" <<< $'2\ngit commit'
+contains 'Moving to a harder question.'
+contains '3/3 points'
+absent "Let's practice the basics"
+
+status 0 "$ROOT/examples/adaptive.quiz" <<< $'1\nf'
+contains "Let's practice the basics"
+contains '1/2 points'
+absent 'Moving to a harder question.'
+
+status 0 "$ROOT/examples/variable.quiz" <<< $'t\nf'
+contains 'streak = 2'
+status 0 "$ROOT/examples/variable.quiz" <<< $'t\nt'
+contains 'streak = 0'
+
+fixture 'quiz "Nested"' 'let n -08' 'add n +002' 'if n < 0' 'if n == -6' 'say "inner"' \
+'else' 'show missing' 'end' 'else' 'show missing' 'end' 'show n'
+status 0 "$FILE"
+contains 'inner'
+contains 'n = -6' 
+bad_source 'quiz "X"' 'else'
+bad_source 'quiz "X"' 'end'
+bad_source 'quiz "X"' 'if 1 == 1' 
+bad_source 'quiz "X"' 'if 1 == 1' 'else' 'else' 'end'
+bad_source 'quiz "X"' 'if 1 = 1' 'end'
+bad_source 'quiz "X"' 'let n 1000001'
+bad_source 'quiz "X"' 'let n 1+1'
+for instruction in 'set missing 1' 'let score 1' 'let n missing' 'show missing'; do
+    fixture 'quiz "X"' "$instruction"
+    status 0 --check "$FILE"
+    status 1 "$FILE"
+done
+
+fixture 'quiz "X"' 'let n 1000000' 'add n 1'
+status 1 "$FILE"
+grep -Fq 'Variable out of range' "$TMP/err" || fail range
+fixture 'quiz "X"' 'let n 0' 'let n 1'
+status 1 "$FILE"
+
+# Check limits and command line arguments
+
+{
+    printf 'quiz "Deep"\n'
+    for ((i=0; i<17; i++)); do printf 'if 1 == 1\n'; done
+    for ((i=0; i<17; i++)); do printf 'end\n'; done
+} > "$FILE"
+status 1 --check "$FILE"
+grep -Fq 'nesting limit' "$TMP/err" || fail depth
+
+{
+    printf 'quiz "Many"\n'
+    for ((i=0; i<1001; i++)); do printf 'say "x"\n'; done
+} > "$FILE"
+status 1 --check "$FILE"
+grep -Fq 'Too many instructions' "$TMP/err" || fail instructions
+
+{
+    printf 'quiz "Many"\n'
+    for ((i=0; i<5000; i++)); do printf '# comment\n'; done
+} > "$FILE"
+status 1 --check "$FILE"
+grep -Fq 'Source limit' "$TMP/err" || fail lines
+printf 'quiz "Line limit"\n#%4095s\n' "" > "$FILE"
+status 0 --check "$FILE" 
+printf 'quiz "Line limit"\n#%4096s\n' "" > "$FILE"
+status 1 --check "$FILE" 
+grep -Fq 'Source limit' "$TMP/err" || fail line-length
+status 2
+status 2 --bad
+status 2 --check --help
+status 2 --version "$FILE"
+status 2 --report
+status 2 "$FILE" --check
+status 2 "$FILE" "$FILE"
+
+fixture 'quiz "File path"' 
+cp "$FILE" "$TMP/with spaces.quiz"
+status 0 --check "$TMP/with spaces.quiz"
+cp "$FILE" "$TMP/-quiz"
+(cd "$TMP" && status 0 --check -- -quiz)
+
+# Test reports and plain output
+
+REPORT="$TMP/quiz report.txt"
+status 0 --no-color --report "$REPORT" "$ROOT/examples/linux.quiz" <<< $'2\npwd'
+contains '3/3 points' 
+grep -Fq 'Session: complete' "$REPORT" || fail report
+grep -Fq 'list: correct (2/2 points)' "$REPORT" || fail report-row
+if grep -q $'\033' "$TMP/out" "$REPORT"; then fail colour; fi
+cp "$REPORT" "$TMP/original"
+status 1 --report "$REPORT" "$ROOT/examples/linus.quiz" </dev/null
+cmp -s "$REPORT" "$TMP/original" || fail overwritten
+status 3 --report "$TMP/partial" "$ROOT/examples/linux.quiz" <<< $'2\n:quit'
+grep -Fq 'Session: partial' "$TMP/partial" || fail partial
+grep -Fq '2/2 points' "$TMP/partial" || fail partial-score
+if grep -Fq 'current:' "$TMP/partial"; then fail unfinished; fi
+status 2 --check --report "$TMP/not-written" "$ROOT/examples/linux.quiz" 
+[[ ! -e $TMP/not-written ]] || fail check-wrote-report
+status 1 --report "$TMP/missing-dir/report" "$ROOT/examples/linux.quiz" <<< $'2\npwd'
+
+for file in "$ROOT"/examples/*.quiz; do
+    status 0 --check "$file" </dev/null
+done
+
+printf 'QuizLang tests passed.\n'

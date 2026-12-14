@@ -28,3 +28,5 @@
 > I added opt-in reports for complete and partial sessions. Reports omit typed answers and refuse existing files. Also added check-only mode which never writes one.
 
 > I added isolated parser fixtures and scripted answer sequences for the three question types. Tests check output and exit statuses rather than relying on visual inspection.
+
+> I expanded the regression tests to cover nested branches, integer boundaries, malformed input, command line errors and report handling. 
