@@ -28,7 +28,7 @@ bad_source() {
 }
 
 status 0 --version
-contains 'QuizLang 1.0.0'
+contains 'QuizLang v1.0.0'
 status 0 --help
 contains 'Usage:'
 status 0 --check "$ROOT/examples/linux.quiz" </dev/null

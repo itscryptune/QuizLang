@@ -30,3 +30,5 @@
 > I added isolated parser fixtures and scripted answer sequences for the three question types. Tests check output and exit statuses rather than relying on visual inspection.
 
 > I expanded the regression tests to cover nested branches, integer boundaries, malformed input, command line errors and report handling. 
+
+> I added local and tagged remote installation paths. Local checks use isolated homes and protect existing commands. Remote installation is still pending the real release. Also made sure that `QuizLang v1.0.0` stays consistent in all files. 
