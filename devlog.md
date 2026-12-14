@@ -38,3 +38,5 @@
 > I added numbered question headers, a live score and a separate line for response controls. I updated the feedback labels and the tests that checks them.
 
 > I added a score bar and a dedicated completion and early exit screen. I retained the existing text report totals and kept the intermediate show score insturctions useful.
+
+> I explored redrawing the terminal and added helpers to save and restore input settings. Added a key reader that consumes common arrow escape sequence. The quiz runner is not connected to the new input yet.
