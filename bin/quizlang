@@ -728,6 +728,7 @@ show_results() {
 
 fixed_screen=0
 saved_tty=
+active_page=()
 
 terminal_restore() {
     if (( fixed_screen )); then
@@ -758,9 +759,17 @@ terminal_setup() {
 }
 
 read_key() {
-    local part i
+    local part i status
     key=
+    if [[ ${1-} == timed ]]; then
+        IFS= read -rsn1 -t 0.25 key || {
+            status=$?
+            if (( status > 128 )); then return 4; fi
+            return 3
+        }
+    else
     IFS= read -rsn1 key || return 3
+    fi
     if [[ -z $key ]]; then key=$'\n'; fi
     if [[ $key == $'\004' ]]; then return 3; fi
     if [[ $key != $'\033' ]]; then return 0; fi
@@ -792,9 +801,15 @@ draw_input() {
 
 read_fixed_answer() {
     local LC_ALL=${input_locale:-C}
+    local status
     typed_answer=
     draw_input
-    while read_key; do
+    while :; do
+        wait_screen_key answer || {
+            status=$? 
+            printf '\n'
+            return "$status"
+        }
         case $key in
             $'\n'|$'\r') printf '\n'; return 0 ;;
             $'\177'|$'\b') typed_answer=${typed_answer%?} ;;
@@ -805,19 +820,21 @@ read_fixed_answer() {
         esac
         draw_input
     done
-    printf '\n'
-    return 3
 }
 
 pause_screen() {
+    local status
     printf '\nPress Enter to continue...'
-    while read_key; do
+    while :; do
+        wait_screen_key pause || {
+            status=$?
+            printf '\n'
+            return "$status"
+        }
         case $key in
             $'\n'|$'\r') printf '\n'; return 0 ;;
         esac
     done
-    printf '\n'
-    return 3
 }
 
 draw_page() {
@@ -833,6 +850,8 @@ draw_page() {
         page_rows "$need_cols" "$@" || return 1
         if (( cols >= need_cols && rows >= required_rows )); then
             screen_cols=$cols
+            screen_rows=$rows
+            active_page=("$@")
             printf '\033[2J\033[H'
             "$@"; return $?
         fi
@@ -910,22 +929,31 @@ program_message() {
     fi
 }
 
-resize_prompt() {
+resize_view() {
     local rows=$1 cols=$2 need_rows=$3 need_cols=$4
     local can_start=$5 notice=${6-}
-    if (( rows < 9 || cols < 32 )); then
-        terminal_restore
-        printf 'Enlarge the terminal and rerun.\n' >&2
-        return 1
-    fi
-    screen_cols=$cols
-    printf '\033[2J\033[H'
+
     printf 'Quiz screen does not fit.\n'
     printf 'Current: %sx%s\n' "$cols" "$rows"
     printf 'Required: %sx%s\n' "$need_cols" "$need_rows"
     printf ':retry after resizing; :quit\n'
     if (( can_start )); then printf ':start opens a new window\n'; fi
     if [[ -n $notice ]]; then printf '%s\n' "$notice"; fi
+}
+
+resize_prompt() {
+    local rows=$1 cols=$2 
+    if (( rows < 9 || cols < 32 )); then
+        terminal_restore
+        printf 'Enlarge the terminal and rerun.\n' >&2
+        return 1
+    fi
+    screen_cols=$cols
+    screen_rows=$rows
+    active_page=(resize_view "$@")
+    
+    printf '\033[2J\033[H'
+    resize_view "$@"
     read_fixed_answer
 }
 
@@ -1042,6 +1070,54 @@ append_ask() {
         ops+=(ask); arg1+=("$id"); arg2+=(""); arg3+=(""); op_lines+=("$line_no")
     done
     return 0
+}
+
+wait_screen_key() {
+    local mode=$1
+    local rows cols required_rows status
+    local fits=1 min_cols=48
+
+    if (( ! fixed_screen )) || [[ -z ${active_page[0]-} ]]; then
+        read_key
+        return $?
+    fi
+
+    while :; do
+        if terminal_size; then 
+            if (( rows != screen_rows || cols != screen_cols )); then
+                screen_rows=$rows
+                screen_cols=$cols
+                fits=0
+                if [[ ${active_page[0]} == resize_view ]]; then
+                    min_cols=32
+                    active_page[1]=$rows
+                    active_page[2]=$cols
+                fi
+                if (( cols >= min_cols )); then
+                    page_rows "$cols" "${active_page[@]}" || return 1
+                    if (( rows >= required_rows )); then fits=1; fi
+                fi
+                printf '\033[2J\033[H'
+
+                if (( fits )); then 
+                    "${active_page[@]}" || return 1
+                    case $mode in
+                        answer) draw_input ;;
+                        pause) printf '\nPress Enter to continue...' ;;
+                    esac
+                else
+                    printf '%.*s' "$((cols-1))" 'Enlarge the terminal to continue.'
+                fi
+            fi
+        fi
+        status=0 
+        read_key timed || status=$?
+        case $status in 
+            0) if (( fits )); then return 0; fi ;;
+            4) continue ;;
+            *) return "$status" ;;
+        esac
+    done 
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
