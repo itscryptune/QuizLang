@@ -1,5 +1,5 @@
 <h1>
-    <img src="../assets/quizlang.ico" width="48" align="center">
+    <img src="../assets/quizlang.ico" width="48" align="absmiddle" alt="QuizLang logo">
     Quizlang language reference
 </h1>
 
