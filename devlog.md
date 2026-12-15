@@ -50,3 +50,5 @@
 > I checked the terminal input and cleanup paths and replaced the Linux example with the five definition adaptive quiz. Updated score and report tests to use the current demo rather than retaining old example.
 
 > I added regression checks for the final score bar, selected branches, output without spaces and filtered keyboard input. 
+
+> The heading was out of view and earlier shell content was being accessible mid quiz. I added an alternate screen and moved the results and runtime diagnostics back to the normal terminal.

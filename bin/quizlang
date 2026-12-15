@@ -40,10 +40,10 @@ main() {
     fi
     terminal_setup || return 1
     run_program || status=$?
-    if (( status == 0 || status == 3 )); then
-        draw_page show_results "$status" || status=1
-    fi
     terminal_restore || return 1
+    if (( status == 0 || status == 3 )); then
+        show_results "$status"
+    fi
     if [[ -n $report_path ]] && (( status == 0 || status == 3 )); then
         write_report "$report_path" "$status" || { printf 'Report was not saved.\n' >&2; return 1; }
     fi
@@ -64,6 +64,7 @@ EOF
 }
 
 source_error() {
+    if (( ${fixed_screen:-0} )); then terminal_restore; fi
     local path=$source_file i
     if [[ $path =~ [[:cntrl:]] ]]; then printf -v path '%q' "$path"; fi
     printf '%s:%s: %s\n' "$path" "${line_no:-1}" "$*" >&2
@@ -719,11 +720,14 @@ fixed_screen=0
 saved_tty=
 
 terminal_restore() {
+    if (( fixed_screen )); then
+        printf '\033[?1049l'
+        fixed_screen=0
+    fi
     if [[ -n $saved_tty ]]; then
         stty "$saved_tty" || return 1
         saved_tty=
     fi
-    fixed_screen=0
     return 0
 }
 
@@ -739,6 +743,7 @@ terminal_setup() {
         return 1
     fi
     fixed_screen=1
+    printf '\033[?1049h'
     return 0
 }
 
