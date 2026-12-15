@@ -76,3 +76,5 @@
 > I thought why the window view only when terminal size is small. I added a flag `--window` which open the mintty window but i found that mintty only comes in window wsl and git bash not linux so it will go to fallback. 
 
 > I updated the `README.md` to update screenshots with logos.
+
+> I updated the language reference `docs/language.md`

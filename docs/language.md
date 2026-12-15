@@ -1,4 +1,7 @@
-# Quizlang language reference
+<h1>
+    <img src="../assets/quizlang.ico" width="48" align="center">
+    Quizlang language reference
+</h1>
 
 QuizLang uses `.quiz` files to define and run quizzes.
 
@@ -220,6 +223,10 @@ Run without colours:
 ```bash
 quizlang --no-color examples/linux.quiz
 ```
+Open in separate Mintty window:
+```bash
+quizlang --window examples/linux.quiz
+```
 Save the results:
 ```bash
 quizlang --report result.txt examples/linux.quiz
@@ -236,6 +243,8 @@ quizlang --version
 - Existing report files are not overwritten
 - Reports cannot be used with `--check`
 - Reports are not saved on runtime errors.
+- `--window` requires `Mintty` which comes with Git Bash in windows
+- `--window` cannot be used with `--check` 
 
 ## Limits
 
