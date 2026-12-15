@@ -228,4 +228,79 @@ for file in "$ROOT"/examples/*.quiz; do
     status 0 --check "$file" </dev/null
 done
 
+# Final output and key handling
+status 0 --no-color "$ROOT/examples/linux.quiz" <<< $'2\nmkdir\nt\nchmod'
+contains 'QuizLang_'
+contains 'Questions defined: 5'
+contains 'QUESTION 04 - 2 POINTS'
+contains 'Score: 4/4'
+contains 'Result: 6/6 points (100%)'
+contains '[####################]'
+contains 'Questions answered: 4'
+contains 'QUIZ COMPLETE'
+absent 'QUESTION 05'
+absent 'The cd command changes directory'
+absent 'Press Enter to continue'
+[[ $(grep -c '^Result:' "$TMP/out") == 1 ]] || fail duplicate-summary
+if grep -q $'\033' "$TMP/out"; then fail escape; fi
+
+status 0 --no-color "$ROOT/examples/linux.quiz" <<< $'1\nwrong\nf\nt'
+contains 'Result: 1/5 points (20%)'
+contains '[####----------------]'
+contains 'Incorrect: 3'
+absent 'Which command changes file permissions?'
+status 3 "$ROOT/examples/linux.quiz" <<< $':skip\n:quit'
+contains 'SESSION ENDED EARLY'
+contains 'Questions answered: 0'
+contains 'Skipped: 1'
+contains 'Result: 0/1 points (0%)'
+absent 'QUIZ COMPLETE'
+status 3 "$ROOT/examples/linux.quiz" </dev/null
+contains 'Result: 0/0 points (N/A)'
+contains '[--------------------]'
+
+fixture 'quiz "Bar check"' 'question q bool "Bash supports functions."' \
+    'answer true' 'points 4' 'end' 'question r bool "Bash is a browser."' \
+    'answer false' 'end' 'ask q' 'show score' 'ask r' 'show score'
+status 0 "$FILE" <<< $'t\nt'
+contains 'Result: 4/4 points (100%)'
+contains 'Result: 4/5 points (80%)'
+contains '[################----]'
+[[ $(grep -c '^Result:' "$TMP/out") == 2 ]] || fail snapshots
+fixture 'quiz "Repeated"' 'question q bool "Bash supports functions."' \
+    'answer true' 'end' 'ask q' 'ask q'
+status 0 "$FILE" <<< $'t\nf'
+contains 'QUESTION 02 - 1 POINT'
+contains 'Questions answered: 2'
+
+fixture 'quiz "Error display"' '# comment' 'ask missing'
+status 1 --check "$FILE"
+grep -Fq -- "$FILE:3: Unknown question: missing" "$TMP/err" || fail location
+grep -Fq -- '> 3 | ask missing' "$TMP/err" || fail source-excerpt
+absent 'Answer:'
+absent 'QuizLang_'
+status 1 "$FILE" </dev/null
+absent 'Answer:'
+fixture 'quiz "Runtime error"' 'show missing'
+status 1 "$FILE"
+grep -Fq -- '> 2 | show missing' "$TMP/err" || fail runtime-excerpt
+absent 'QUIZ COMPLETE'
+status 0 --check "$ROOT/examples/linux.quiz"
+contains 'Syntax OK:'
+absent 'QuizLang_'
+absent 'Answer:'
+
+# Arrow escape sequences, Tab and Backspace
+(
+    source "$QUIZ"
+    screen_cols=80
+    input_locale=C
+    read_fixed_answer > "$TMP/key-output" || fail input
+    [[ $typed_answer == ls ]] || fail key-filter
+    read_fixed_answer > "$TMP/key-output" || fail text-input
+    [[ $typed_answer == "git commit" ]] || fail space-input
+    read_fixed_answer > "$TMP/key-output" || fail command-input
+    [[ $typed_answer == :quit ]] || fail command-text
+) < <(printf 'lX\177\033[A\033[B\033[C\033[D\ts\ngit commit\n:quit\n')
+
 printf 'QuizLang tests passed.\n'
