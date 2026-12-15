@@ -52,3 +52,5 @@
 > I added regression checks for the final score bar, selected branches, output without spaces and filtered keyboard input. 
 
 > The heading was out of view and earlier shell content was being accessible mid quiz. I added an alternate screen and moved the results and runtime diagnostics back to the normal terminal.
+
+> I separated page measurement from drawing. Added manual resize and retry without restarting the current question or changing the score. 

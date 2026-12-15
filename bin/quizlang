@@ -344,7 +344,7 @@ run_question() {
     if (( ! fixed_screen )); then question_view "$id" "$ordinal"; fi
     while :; do
         if (( fixed_screen )); then
-            draw_page question_view "$id" "$ordinal" "$notice" || return 1
+            draw_page question_view "$id" "$ordinal" "$notice" || return $?
             read_fixed_answer || return $?
             response=$typed_answer
         else
@@ -375,7 +375,7 @@ run_question() {
     done
     record_result "$id" "$result"
     if (( fixed_screen )); then
-        draw_page question_review "$id" "$ordinal" "$result" || return 1
+        draw_page question_review "$id" "$ordinal" "$result" || return $?
         pause_screen || return $?
     else
         result_feedback "$id" "$result"
@@ -386,7 +386,7 @@ run_question() {
 run_program() {
     local pc=0 status
     reset_session
-    draw_page start_quiz || return 1
+    draw_page start_quiz || return $?
     if (( fixed_screen )); then pause_screen || return $?; fi
     while (( pc < ${#ops[@]} )); do
         line_no=${op_lines[pc]}
@@ -812,24 +812,27 @@ pause_screen() {
 
 draw_page() {
     if (( ! fixed_screen )); then "$@"; return $?; fi
-    local rows cols content line used=3
-    read -r rows cols < <(stty size) || return 1
-    if [[ ! $rows =~ ^[0-9]+$ || ! $cols =~ ^[0-9]+$ ]] ||
-        (( cols < 48 || rows == 0 )); then
-        printf 'QuizLang needs a terminal at least 48 columns wide.\n' >&2
-        return 1
-    fi
-    screen_cols=$cols
-    content=$("$@") || return 1
-    while IFS= read -r line; do
-        used=$((used+${#line}/(cols-1)+1))
-    done <<< "$content"
-    if (( used > rows )); then
-        printf 'Quiz screen does not fit; enlarge the terminal and rerun.\n' >&2
-        return 1
-    fi
-    printf '\033[2J\033[H'
-    "$@"
+    local rows cols need_cols required_rows notice=
+    while :; do
+        if ! terminal_size; then
+            terminal_restore
+            printf 'Could not read terminal size.\n' >&2; return 1
+        fi
+        need_cols=$cols
+        if (( need_cols < 48 )); then need_cols=48; fi
+        page_rows "$need_cols" "$@" || return 1
+        if (( cols >= need_cols && rows >= required_rows )); then
+            screen_cols=$cols
+            printf '\033[2J\033[H'
+            "$@"; return $?
+        fi
+        resize_prompt "$rows" "$cols" "$required_rows" "$need_cols" 0 "$notice" || return $?
+        case $typed_answer in
+            :retry) notice= ;;
+            :quit) return 3 ;;
+            *) notice='Use :retry or :quit' ;;
+        esac
+    done
 }
 
 question_menu() {
@@ -890,19 +893,53 @@ message_view() {
 
 program_message() {
     if (( fixed_screen )); then
-        draw_page message_view "$1" || return 1
+        draw_page message_view "$1" || return $?
         pause_screen
     else
         printf '%s\n' "$1"
     fi
 }
 
+resize_prompt() {
+    local rows=$1 cols=$2 need_rows=$3 need_cols=$4
+    local can_start=$5 notice=${6-}
+    if (( rows < 9 || cols < 32 )); then
+        terminal_restore
+        printf 'Enlarge the terminal and rerun.\n' >&2
+        return 1
+    fi
+    screen_cols=$cols
+    printf '\033[2J\033[H'
+    printf 'Quiz screen does not fit.\n'
+    printf 'Current: %sx%s\n' "$cols" "$rows"
+    printf 'Required: %sx%s\n' "$need_cols" "$need_rows"
+    printf ':retry after resizing; :quit\n'
+    if (( can_start )); then printf ':start opens a new window\n'; fi
+    if [[ -n $notice ]]; then printf '%s\n' "$notice"; fi
+    read_fixed_answer
+}
+
 score_snapshot() {
-    draw_page show_score || return 1
+    draw_page show_score || return $?
     if (( fixed_screen )); then pause_screen; else return 0; fi
 }
 
+page_rows() {
+    local cols=$1 content line used=3
+    shift
+    content=$("$@" && printf '.') || return 1
+    content=${content%.}
+    while IFS= read -r line; do
+        used=$((used+${#line}/(cols-1)+1))
+    done <<< "$content"
+    required_rows=$used
+}
 
+terminal_size() {
+    read -r rows cols < <(stty size) || return 1
+    [[ $rows =~ ^[0-9]+$ && $cols =~ ^[0-9]+$ ]] || return 1
+    (( rows > 0 && cols > 0 ))
+}
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     trap 'terminal_restore' EXIT
