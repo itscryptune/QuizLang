@@ -1,0 +1,78 @@
+# QuizLang
+
+QuizLang is tiny scripting language written in Bash for making terminal quizzes. You can write questions in a `.quiz` file and run them directly in your terminal.
+
+It supports different question types, hints, scoring, variables and conditional questions without having to write a separate Bash script for every quiz.
+
+## Installation
+
+You will need Bash 4.3+ and GNU command-line utilities. You can use Linux, WSL or Git Bash on Windows.
+
+Download or clone the repository, open a terminal in the project folder and run:
+```bash
+bash install.sh --local bin/quizlang
+```
+The installer puts QuizLang in `~/.local/bin`. If the command is not found, run:
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+Check the installation:
+```bash
+quizlang --version
+```
+You can also run QuizLang without installing it:
+```bash 
+bash bin/quizlang --help
+```
+
+<!-- ## Screenshots -->
+
+## Usage
+
+Run an example quiz:
+```bash 
+quizlang examples/linux.quiz
+```
+Check quiz for syntax errors:
+```bash
+quizlang --check examples/linux.quiz
+```
+Run without colours:
+```bash 
+quizlang --no-color examples/linux.quiz
+```
+Save your quiz results:
+```bash
+quizlang --report result.txt examples/linux.quiz
+```
+
+## Creating a Quiz
+
+Create a file called `example.quiz` and add the following:
+```quiz
+quiz "Bash basics"
+
+question q1 choice "Which command lists files?"
+    option "cd"
+    option "ls" correct
+    option "pwd"
+    hint "it has two letters."
+end
+
+question q2 bool "Bash supports functions."
+    answer true
+end
+
+ask_all
+```
+
+Run it using:
+```bash
+quizlang example.quiz
+```
+
+## Documentation
+
+Read the language reference to learn more about the syntax, variables, conditions and other available instructions.
+
+You can also find some example quizzes in `examples/` folder.
