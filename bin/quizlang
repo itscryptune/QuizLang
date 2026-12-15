@@ -623,7 +623,7 @@ match_blocks() {
 
 feedback() {
     local color=$1 message=$2
-    if (( ${no_color:-0} == 0 )) && [[ -t 1 && ! ${NO_COLOR+x} ]]; then
+    if (( ${no_color:-0} == 0 )) && [[ -t 1 && ${TERM:-dumb} != dumb && ! ${NO_COLOR+x} ]]; then
         printf '\033[%sm%s\033[0m\n' "$color" "$message"
     else
         printf '%s\n' "$message"
@@ -734,7 +734,7 @@ terminal_setup() {
         printf 'Fixed screen requires stty.\n' >&2; return 1
     fi
     saved_tty=$(stty -g) || return 1
-    if ! stty isig; then 
+    if ! stty isig susp undef quit undef -ixon; then 
         terminal_restore
         return 1
     fi
@@ -896,6 +896,8 @@ score_snapshot() {
     draw_page show_score || return 1
     if (( fixed_screen )); then pause_screen; else return 0; fi
 }
+
+
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
     trap 'terminal_restore' EXIT

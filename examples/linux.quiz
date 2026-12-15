@@ -1,25 +1,47 @@
-# First quiz
+# A small Linux quiz
 quiz "Linux basics"
 
-question list choice "Which command lists files?"
+question files choice "Which command lists files?"
     option "cd"
     option "ls" correct
     option "pwd"
+    option "cat"
     hint "it has two letters."
     explain "ls lists directory contents."
+    points 1
+end
+
+question directory text "Which command creates a directory?"
+    answer "mkdir"
+    hint "Make directory."
+    explain "mkdir creates new directories."
     points 2
 end
 
-question current text "Which command prints the current directory?"
-    answer "pwd"
-    explain "pwd stands for print working directory."
+question shell bool "Bash supports functions."
+    answer true
+    points 1
 end
 
-ask list
-ask current
-if score >= 2
-    say "Nice work!"
-else 
-    say "Try again after some practice."
-end 
+question advanced text "Which command changes file permissions?"
+    answer "chmod"
+    points 2
+end
+
+question practice bool "The cd command changes directories."
+    answer true
+    points 1
+end
+
+ask files
+ask directory
+ask shell
+
+if score >= 3
+    say "You're doing great! Try this one."
+    ask advanced
+else
+    say "Let's try an easier question."
+    ask practice
+end
 show score

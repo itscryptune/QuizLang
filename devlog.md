@@ -46,3 +46,5 @@
 > I added a page renderer that checks terminal dimensions. kept the question header and menu separate from scoring and reused the tested answer editor.
 
 > I separated score updates from display then connected the fixed question and review pages. Program messages and score snapshots get thier own page. The final summary is drawn once. The terminal mode is restored before reports are written.
+
+> I checked the terminal input and cleanup paths and replaced the Linux example with the five definition adaptive quiz. Updated score and report tests to use the current demo rather than retaining old example.

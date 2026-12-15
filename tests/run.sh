@@ -24,7 +24,7 @@ bad_source() {
     fixture "$@"
     status 1 --check "$FILE" </dev/null
     grep -Fq -- "$FILE:" "$TMP/err" || fail 'missing source location'
-    absent 'Answer (' 
+    absent 'Answer:' 
 }
 
 status 0 --version
@@ -80,26 +80,26 @@ bad_source 'quiz "X"' 'question 1bad bool "Q"'
 bad_source 'quiz "X"' 'say "run"' 'question q bool "Q"' 'answer true' 'end'
 bad_source 'quiz "X"' 'question q bool "Q"' 'answer true' 'end' 'ask q' 'ask missing'
 status 1 "$FILE" </dev/null
-absent 'Answer ('
+absent 'Answer:'
 
 # Test scoring and interaction 
 
-status 0 "$ROOT/examples/linux.quiz" <<< $'x\n?\n?\n2\n PWD '
+status 0 "$ROOT/examples/linux.quiz" <<< $'x\n?\n?\n2\n MKDIR \nt\nchmod'
 contains 'Invalid answer'
 contains 'it has two letters.' 
-contains '3/3 points (100%)'
-contains 'Correct: 2/2 questions'
+contains '6/6 points (100%)'
+contains 'Correct: 4/4 questions'
 
-status 0 "$ROOT/examples/linux.quiz" <<< $'1\nwrong'
-contains '0/3 points (0%)'
+status 0 "$ROOT/examples/linux.quiz" <<< $'1\nwrong\nf\nf'
+contains '0/5 points (0%)'
 contains 'Correct answer: ls' 
 
-status 0 "$ROOT/examples/linux.quiz" <<< $':skip\npwd'
+status 0 "$ROOT/examples/linux.quiz" <<< $':skip\nmkdir\nt\nchmod'
 contains 'Skipped.'
-contains '1/3 points (33%)'
+contains '5/6 points (83%)'
 
 status 3 "$ROOT/examples/linux.quiz" <<< $'2\n:quit'
-contains '2/2 points (100%)'
+contains '1/1 points (100%)'
 contains 'Correct: 1/1 questions'
 
 status 3 "$ROOT/examples/linux.quiz" </dev/null
@@ -208,21 +208,21 @@ cp "$FILE" "$TMP/-quiz"
 # Test reports and plain output
 
 REPORT="$TMP/quiz report.txt"
-status 0 --no-color --report "$REPORT" "$ROOT/examples/linux.quiz" <<< $'2\npwd'
-contains '3/3 points' 
+status 0 --no-color --report "$REPORT" "$ROOT/examples/linux.quiz" <<< $'2\nmkdir\nt\nchmod'
+contains '6/6 points' 
 grep -Fq 'Session: complete' "$REPORT" || fail report
-grep -Fq 'list: correct (2/2 points)' "$REPORT" || fail report-row
+grep -Fq 'files: correct (1/1 points)' "$REPORT" || fail report-row
 if grep -q $'\033' "$TMP/out" "$REPORT"; then fail colour; fi
 cp "$REPORT" "$TMP/original"
-status 1 --report "$REPORT" "$ROOT/examples/linus.quiz" </dev/null
+status 1 --report "$REPORT" "$ROOT/examples/linux.quiz" </dev/null
 cmp -s "$REPORT" "$TMP/original" || fail overwritten
 status 3 --report "$TMP/partial" "$ROOT/examples/linux.quiz" <<< $'2\n:quit'
 grep -Fq 'Session: partial' "$TMP/partial" || fail partial
-grep -Fq '2/2 points' "$TMP/partial" || fail partial-score
-if grep -Fq 'current:' "$TMP/partial"; then fail unfinished; fi
+grep -Fq '1/1 points' "$TMP/partial" || fail partial-score
+if grep -Fq 'directory:' "$TMP/partial"; then fail unfinished; fi
 status 2 --check --report "$TMP/not-written" "$ROOT/examples/linux.quiz" 
 [[ ! -e $TMP/not-written ]] || fail check-wrote-report
-status 1 --report "$TMP/missing-dir/report" "$ROOT/examples/linux.quiz" <<< $'2\npwd'
+status 1 --report "$TMP/missing-dir/report" "$ROOT/examples/linux.quiz" <<< $'2\nmkdir\nt\nchmod'
 
 for file in "$ROOT"/examples/*.quiz; do
     status 0 --check "$file" </dev/null
