@@ -25,7 +25,35 @@ You can also run QuizLang without installing it:
 bash bin/quizlang --help
 ```
 
-<!-- ## Screenshots -->
+## Screenshots
+
+<table>
+    <tr>
+        <td align ="center">Start Page</td>
+        <td align ="center">Hint</td>
+    </tr>
+    <tr>
+        <td><img src ="assets\home.png" width="450"></td>
+        <td><img src ="assets\hint.png" width="450"></td>
+    </tr>
+    <tr>
+        <td align ="center">Correct</td>
+        <td align ="center">Incorrect</td>
+    </tr>
+    <tr>
+        <td><img src ="assets\correct.png" width="450"></td>
+        <td><img src ="assets\incorrect.png" width="450"></td>
+    </tr>
+       <tr>
+        <td align ="center">Invalid Response</td>
+        <td align ="center">Report</td>
+    </tr>
+    <tr>
+        <td><img src ="assets\invalid.png" width="450"></td>
+        <td><img src ="assets\report.png" width="450"></td>
+    </tr>
+</table>
+        
 
 ## Usage
 

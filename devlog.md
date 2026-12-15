@@ -68,3 +68,5 @@
 > I updated language reference `docs/language.md` to include variables, builtin variables, limits, keyboard controls etc.
 
 > I found a bug when resizing the mintty window the screen goes blank. I added a resize aware keyboard loop and kept track of current page so it could be redrawn without resetting the question or typed answer. 
+
+> I updated the `README.md` to include screenshots.
