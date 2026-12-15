@@ -7,7 +7,7 @@ trap 'rm -rf -- "$TMP"' EXIT
 export HOME="$TMP/home with spaces"
 mkdir -p "$HOME"
 bash "$ROOT/install.sh" --local "$ROOT/bin/quizlang" >/dev/null
-[[ $("$HOME/.local/bin/quizlang" --version) == 'QuizLang v1.0.0' ]]
+[[ $("$HOME/.local/bin/quizlang" --version) == 'QuizLang v1.0.1' ]]
 (cd /tmp && PATH="$HOME/.local/bin:$PATH" quizlang --check "$ROOT/examples/adaptive.quiz")
 bash "$ROOT/install.sh" --local "$ROOT/bin/quizlang" >/dev/null
 export HOME="$TMP/conflict"

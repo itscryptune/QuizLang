@@ -88,3 +88,5 @@
 > I decided to commit the .scratch/ folder and files i used for small experiments and other during development and kept it out of git till now. commiting them to github for reference.
 
 > While submitting and testing in the bashed vm, I realized I hadn't given the executable permissions of the scripts before committing. Since I'm developing on Windows using Git Bash, I updated the permissions in Git so Linux users can execute the scripts directly.
+
+> I am preparing the v1.0.1 patch release on Github.

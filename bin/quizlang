@@ -15,7 +15,7 @@ main() {
     if (( $# == 1 )); then
         case $1 in
             --help|-h) help_text; return 0 ;;
-            --version) printf 'QuizLang v1.0.0\n'; return 0 ;;
+            --version) printf 'QuizLang v1.0.1\n'; return 0 ;;
         esac
     fi
     while (( $# )); do

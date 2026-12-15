@@ -2,7 +2,7 @@
 set -eu
 
 REPO='itscryptune/QuizLang' 
-TAG='v1.0.0'
+TAG='v1.0.1'
 
 if (( $# == 0 )); then
     mode=remote
@@ -31,7 +31,7 @@ if [[ ! -s $temp ]] || ! bash -n "$temp"; then
     printf 'Invalid or empty Bash script\n' >&2
     exit 1
 fi
-if [[ $(bash "$temp" --version) != 'QuizLang v1.0.0' ]]; then
+if [[ $(bash "$temp" --version) != 'QuizLang v1.0.1' ]]; then
     printf 'Unexpected QuizLang version\n' >&2
     exit 1
 fi
