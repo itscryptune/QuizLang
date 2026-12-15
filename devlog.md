@@ -64,3 +64,5 @@
 > I added a language reference `docs/language.md`
 
 > I created the `README.md`
+
+> I updated language reference `docs/language.md` to include variables, builtin variables, limits, keyboard controls etc. 
