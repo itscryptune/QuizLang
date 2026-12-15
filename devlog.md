@@ -70,3 +70,5 @@
 > I found a bug when resizing the mintty window the screen goes blank. I added a resize aware keyboard loop and kept track of current page so it could be redrawn without resetting the question or typed answer. 
 
 > I updated the `README.md` to include screenshots.
+
+> I added a QuizLang icon for the mintty window instead of the default icon. I made the design in canva exported as png and convert it into a ico file form online convertor. If the icon is missing it falls back to default icon. I tried to keep the icon `assets\quizlang.ico` quite simple but nice

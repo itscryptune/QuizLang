@@ -1010,9 +1010,16 @@ can_launch() {
 
 launch_larger() {
     local cols=$1 rows=$2 script=${BASH_SOURCE[0]}
+    local icon
+    local -a icon_args=()
     [[ $script == /* ]] || script=$PWD/$script
+    icon="$(dirname -- "$script")/../assets/quizlang.ico"
+    if [[ -f $icon ]]; then 
+        icon_args=(--icon "$icon")
+    fi
     terminal_restore || return 1
-    mintty --size "$cols,$rows" --title QuizLang --hold always \
+    mintty "${icon_args[@]}" \
+        --size "$cols,$rows" --title QuizLang --hold always \
         --exec "$BASH" -c 'cd -- "$1" || exit 1; shift; export QUIZLANG_NEW_WINDOW=1; exec "$@"' \
         quizlang "$PWD" "$BASH" "$script" "${launch_args[@]}"
 }
