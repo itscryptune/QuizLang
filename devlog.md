@@ -80,3 +80,5 @@
 > I updated the language reference `docs/language.md`
 
 > I am preparing the first release v1.0.0 on Github.
+
+> I updated the `README.md` to fix the logo alignment

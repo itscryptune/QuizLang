@@ -1,6 +1,6 @@
 <h1>
-    <img src="assets\quizlang.ico" width="48" align="center">
-    QuizLang
+  <img src="assets\quizlang.ico" width="48" align="absmiddle" alt="QuizLang logo">
+  QuizLang
 </h1>
 
 QuizLang is tiny scripting language written in Bash for making terminal quizzes. You can write questions in a `.quiz` file and run them directly in your terminal.
