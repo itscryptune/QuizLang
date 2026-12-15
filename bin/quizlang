@@ -152,6 +152,7 @@ name_ok() {
 
 reset_parser() {
     q_type=() q_prompt=() q_count=() q_correct=() q_items=()
+    question_order=()
     q_points=() q_hint=() q_explain=() q_points_set=()
     ops=() arg1=() arg2=() arg3=() op_lines=()
     title= open_question= title_seen=0 program_started=0
@@ -172,6 +173,7 @@ begin_question() {
     q_type[$id]=${tok[2]}
     q_prompt[$id]=${tok[3]}
     q_count[$id]=0 q_correct[$id]=0 q_points[$id]=1
+    question_order+=("$id")
     open_question=$id
     return 0    
 }
@@ -234,8 +236,11 @@ parse_instruction() {
     if (( ${#ops[@]} >= 1000 )); then source_error 'Too many instructions'; return 1; fi
     case $op in
         ask) 
-            if [[ $form != ww ]] || ! name_ok "$first"; then source_error 'Expected ask ID'; return 1; fi
-            if [[ ! ${q_type[$first]+yes} ]]; then source_error "Unknown question: $first"; return 1; fi ;;
+            if [[ ! $form =~ ^w{2,}$ ]]; then source_error 'Expected ask ID'; return 1; fi
+            append_ask "${tok[@]:1}"; return $? ;;
+        ask_all) 
+            if [[ $form != w ]]; then source_error 'ask_all takes no arguments'; return 1; fi
+            append_ask "${question_order[@]}"; return $? ;;
         let|set|add)
             if [[ $form != www ]] || ! name_ok "$first" || ! operand_ok "$second"; then
                 source_error "Expected $op NAME INTEGER_OR_VARIABLE"; return 1
@@ -1019,6 +1024,24 @@ prepare_screen() {
             *) notice='Choose a listed command.' ;;
         esac
     done
+}
+
+append_ask() {
+    local id
+    if (( $# == 0 )); then source_error 'No questions to ask'; return 1; fi
+    if (( ${#ops[@]} + $# > 1000 )); then
+        source_error 'To many instructions'; return 1
+    fi
+    for id in "$@"; do
+        if ! name_ok "$id"; then source_error 'Invalid question ID'; return 1; fi
+        if [[ ! ${q_type[$id]+yes} ]]; then
+            source_error "Unknown question: $id"; return 1
+        fi
+    done
+    for id in "$@"; do
+        ops+=(ask); arg1+=("$id"); arg2+=(""); arg3+=(""); op_lines+=("$line_no")
+    done
+    return 0
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
