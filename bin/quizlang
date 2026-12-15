@@ -10,6 +10,7 @@ main() {
     local LC_ALL=C check_only=0 report_path= status=0
     local -a launch_args=("$@")
     local handed_off=0
+    local launch_cols=80 launch_rows startup_required
     no_color=0
     if (( $# == 1 )); then
         case $1 in
@@ -22,6 +23,7 @@ main() {
             --help|-h|--version) help_text >&2; return 2 ;;
             --check) check_only=1; shift ;;
             --no-color) no_color=1; shift ;;
+            --window) open_window=1; shift ;;
             --report)
                 if (( $# < 2 )) || [[ -z $2 || $2 == -* || -n $report_path ]]; then
                     help_text >&2; return 2; fi
@@ -34,6 +36,10 @@ main() {
     if (( $# != 1 )) || [[ -z $1 ]] || { (( check_only )) && [[ -n $report_path ]]; }; then
         help_text >&2; return 2
     fi
+    if (( check_only && open_window )); then
+        printf 'Cannot combine --check and --window.\n' >&2
+        return 2
+    fi
     source_file=$1
     load_source && parse_program || return 1
     if (( check_only )); then printf 'Syntax OK: %s\n' "$source_file"; return 0; fi
@@ -42,6 +48,19 @@ main() {
     fi
     terminal_setup || return 1
     reset_session
+    if (( open_window )) && [[ ${QUIZLANG_NEW_WINDOW:-0} != 1 ]]; then
+        if ! can_launch; then
+            terminal_restore
+            printf 'The --window option requires Mintyy.\n' >&2
+            return 1
+        fi
+        startup_rows "$launch_cols" || return 1
+        launch_rows=$startup_required
+        if (( launch_rows < 30 )); then launch_rows=30; fi
+        if launch_larger "$launch_cols" "$launch_rows"; then return 0; fi
+        printf 'Could not open QuizLang window.\n' >&2
+        return 1
+    fi
     prepare_screen || status=$?
     if (( handed_off )); then return 0; fi
     if (( status == 0 )); then run_program || status=$?; fi
@@ -61,6 +80,7 @@ QuizLang - a tiny language for terminal quizzes
 Usage: quizlang [OPTIONS] FILE
     --check         validate without running
     --no-color      disable terminal color
+    --window        open in a new window (require Mintty)
     --report FILE   save a new text report
     --help          show usage
     --version       show version

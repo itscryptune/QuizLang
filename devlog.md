@@ -72,3 +72,5 @@
 > I updated the `README.md` to include screenshots.
 
 > I added a QuizLang icon for the mintty window instead of the default icon. I made the design in canva exported as png and convert it into a ico file form online convertor. If the icon is missing it falls back to default icon. I tried to keep the icon `assets\quizlang.ico` quite simple but nice
+
+> I thought why the window view only when terminal size is small. I added a flag `--window` which open the mintty window but i found that mintty only comes in window wsl and git bash not linux so it will go to fallback. 
