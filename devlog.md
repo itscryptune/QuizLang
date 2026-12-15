@@ -54,3 +54,5 @@
 > The heading was out of view and earlier shell content was being accessible mid quiz. I added an alternate screen and moved the results and runtime diagnostics back to the normal terminal.
 
 > I separated page measurement from drawing. Added manual resize and retry without restarting the current question or changing the score. 
+
+> I added startup size estimation and an optional `mintyy` launcher. Without mintty the current terminal can still be resided manually. New windows are only offered before play, avoiding loss of an active session, and only in case the terminal size is small.

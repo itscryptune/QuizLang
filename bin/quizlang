@@ -8,6 +8,8 @@ fi
 main() {
     local input_locale=${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}
     local LC_ALL=C check_only=0 report_path= status=0
+    local -a launch_args=("$@")
+    local handed_off=0
     no_color=0
     if (( $# == 1 )); then
         case $1 in
@@ -39,7 +41,10 @@ main() {
         printf 'Report path already exists\n' >&2; return 1
     fi
     terminal_setup || return 1
-    run_program || status=$?
+    reset_session
+    prepare_screen || status=$?
+    if (( handed_off )); then return 0; fi
+    if (( status == 0 )); then run_program || status=$?; fi
     terminal_restore || return 1
     if (( status == 0 || status == 3 )); then
         show_results "$status"
@@ -939,6 +944,81 @@ terminal_size() {
     read -r rows cols < <(stty size) || return 1
     [[ $rows =~ ^[0-9]+$ && $cols =~ ^[0-9]+$ ]] || return 1
     (( rows > 0 && cols > 0 ))
+}
+
+startup_rows() {
+    local cols=$1 id i outcome need=0 required_rows
+    page_rows "$cols" start_quiz || return 1
+    need=$required_rows
+    for id in "${!q_type[@]}"; do
+        page_rows "$cols" question_view "$id" 1000 \
+            "Hint: ${q_hint[$id]:-No hint available.}" || return 1
+        if (( required_rows > need )); then need=$required_rows; fi
+        page_rows "$cols" question_view "$id" 1000 \
+            'Invalid answer; try again.' || return 1
+        if (( required_rows > need )); then need=$required_rows; fi
+        for outcome in correct wrong skipped; do
+            page_rows "$cols" question_review "$id" 1000 "$outcome" || return 1
+            if (( required_rows > need )); then need=$required_rows; fi
+        done
+    done
+    for ((i=0; i<${#ops[@]}; i++)); do
+        if [[ ${ops[i]} == say ]]; then
+            page_rows "$cols" message_view "${arg1[i]}" || return 1
+            if (( required_rows > need )); then need=$required_rows; fi
+        fi
+    done
+    startup_required=$need
+}
+
+can_launch() {
+    [[ ${QUIZLANG_NEW_WINDOW:-0} != 1 ]] && command -v mintty >/dev/null
+}
+
+launch_larger() {
+    local cols=$1 rows=$2 script=${BASH_SOURCE[0]}
+    [[ $script == /* ]] || script=$PWD/$script
+    terminal_restore || return 1
+    mintty --size "$cols,$rows" --title QuizLang --hold always \
+        --exec "$BASH" -c 'cd -- "$1" || exit 1; shift; export QUIZLANG_NEW_WINDOW=1; exec "$@"' \
+        quizlang "$PWD" "$BASH" "$script" "${launch_args[@]}"
+}
+
+prepare_screen() {
+    (( fixed_screen )) || return 0
+    local rows cols need_cols startup_required notice= offer=0
+    local launch_cols launch_rows
+    while :; do
+        if ! terminal_size; then
+            terminal_restore
+            printf 'Could not read terminal size.\n' >&2; return 1
+        fi
+        need_cols=$cols
+        if (( need_cols < 48 )); then need_cols=48; fi
+        startup_rows "$need_cols" || return 1
+        if (( cols >= need_cols && rows >= startup_required )); then return 0; fi
+        offer=0
+        if can_launch; then offer=1; fi
+        resize_prompt "$rows" "$cols" "$startup_required" "$need_cols" "$offer" "$notice" || return $?
+        case $typed_answer in
+            :retry) notice= ;;
+            :quit) return 3 ;;
+            :start) 
+                if ((! offer )); then notice='Resize and use :retry'; continue; fi
+                launch_cols=$need_cols
+                if (( launch_cols < 80 )); then launch_cols=80; fi
+                startup_rows "$launch_cols" || return 1
+                launch_rows=$startup_required
+                if launch_larger "$launch_cols" "$launch_rows"; then
+                    handed_off=1
+                    return 0
+                fi
+                terminal_setup || return 1
+                if (( ! fixed_screen )); then return 1; fi
+                notice='Launch failed. Resize manually.' ;;
+            *) notice='Choose a listed command.' ;;
+        esac
+    done
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
