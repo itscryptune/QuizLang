@@ -60,3 +60,5 @@
 > I recorded definition order separately and expanded `ask_all` and grouped ask into ordinary instructions leaving the runtime and scoring unchanged. 
 
 > I simplified the public examples and added grammar and laucher detection regression checks.
+
+> I added a language reference `docs/language.md`
