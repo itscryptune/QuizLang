@@ -1,4 +1,7 @@
-# QuizLang
+<h1>
+    <img src="assets\quizlang.ico" width="48" align="center">
+    QuizLang
+</h1>
 
 QuizLang is tiny scripting language written in Bash for making terminal quizzes. You can write questions in a `.quiz` file and run them directly in your terminal.
 
@@ -73,6 +76,11 @@ Save your quiz results:
 ```bash
 quizlang --report result.txt examples/linux.quiz
 ```
+Open in separate Mintty window:
+```bash
+quizlang --window examples/linux.quiz
+```
+The `--window` option requires `Mintty`, which comes with `Git Bash` in windows
 
 ## Creating a Quiz
 
