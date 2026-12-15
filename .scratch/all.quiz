@@ -1,0 +1,8 @@
+quiz "Order check"
+question z bool "Question 1 Bash say true"
+    answer true
+end
+question a bool "Bash is browser" 
+    answer false
+end
+ask_all

@@ -1,0 +1,5 @@
+quiz "Unused branch"
+if 1 == 0
+    show missing
+end
+say "ok"

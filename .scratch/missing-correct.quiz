@@ -1,0 +1,6 @@
+quiz "Invalid choice" 
+question list choice "Which command lists files?"
+    option "cd"
+    option "ls"
+end
+ask list

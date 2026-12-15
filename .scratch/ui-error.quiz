@@ -1,0 +1,3 @@
+quiz "Error display"
+# Keep the original line number
+ask missing

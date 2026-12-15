@@ -1,0 +1,9 @@
+quiz "Variable experiment"
+let bonus 08
+add bonus -2
+let copy bonus 
+set bonus 0
+say "Values after assignment:"
+show copy
+show bonus
+show score

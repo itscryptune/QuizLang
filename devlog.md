@@ -84,3 +84,5 @@
 > I updated the `README.md` to fix the logo alignment
 
 > I updated the language reference `docs/language.md` to fix the logo alignment.
+
+> I decided to commit the .scratch/ folder and files i used for small experiments and other during development and kept it out of git till now. commiting them to github for reference.
