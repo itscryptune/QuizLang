@@ -303,4 +303,50 @@ absent 'Answer:'
     [[ $typed_answer == :quit ]] || fail command-text
 ) < <(printf 'lX\177\033[A\033[B\033[C\033[D\ts\ngit commit\n:quit\n')
 
+# ask_all and laucher detection 
+
+fixture 'quiz "Ordered"' 'question z bool "First definition"' \
+    'answer true' 'points 2' 'end' 'question a bool "Second definition"' \
+    'answer false' 'end' 'ask_all'
+status 0 "$FILE" <<< $'t\nf'
+contains 'Result: 3/3 points (100%)'
+contains 'Questions answered: 2'
+
+fixture 'quiz "Grouped"' 'question z bool "First"' 'answer true' 'end' \
+    'question a bool "Second"' 'answer false' 'end' \
+    'if 0 == 1' 'ask_all' 'else' 'ask a z a' 'end'
+status 0 "$FILE" <<< $'f\nt\nf'
+contains 'Result: 3/3 points (100%)'
+contains 'Questions answered: 3'
+
+fixture 'quiz "Invalid group"' 'question q bool "Ready?"' \
+    'answer true' 'end' 'ask q missing'
+status 1 --check "$FILE"
+grep -Fq 'Unknown question: missing' "$TMP/err" || fail group-validation
+absent 'Answer:'
+bad_source 'quiz "Empty"' 'ask_all'
+bad_source 'quiz "Arguments"' 'ask_all q'
+bad_source 'quiz "Missing ID"' 'ask'
+bad_source 'quiz "Quoted ID"' 'ask "q"'
+
+{
+    printf '%s\n' 'quiz "Limit"' 'question q bool "Ready?"' 'answer true' 'end'
+    for ((i=0; i<500; i++)); do printf 'ask q q\n'; done
+} > "$FILE"
+status 0 --check "$FILE"
+printf 'ask q\n' >> "$FILE"
+status 1 --check "$FILE"
+grep -Fq 'Too many instructions' "$TMP/err" || fail exapanded-limit
+
+(
+    source "$QUIZ"
+    QUIZLANG_NEW_WINDOW=1
+    if can_launch; then fail lauch-recursion; fi
+    unset QUIZLANG_NEW_WINDOW
+    PATH=
+    if can_launch; then fail missing-launcher; fi
+)
+status 0 --no-color "$ROOT/examples/linux.quiz" <<< $'2\nmkdir\nt\nchmod'
+if grep -q $'\033' "$TMP/out"; then fail excape; fi
+
 printf 'QuizLang tests passed.\n'

@@ -58,3 +58,5 @@
 > I added startup size estimation and an optional `mintyy` launcher. Without mintty the current terminal can still be resided manually. New windows are only offered before play, avoiding loss of an active session, and only in case the terminal size is small.
 
 > I recorded definition order separately and expanded `ask_all` and grouped ask into ordinary instructions leaving the runtime and scoring unchanged. 
+
+> I simplified the public examples and added grammar and laucher detection regression checks.

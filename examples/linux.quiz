@@ -33,9 +33,7 @@ question practice bool "The cd command changes directories."
     points 1
 end
 
-ask files
-ask directory
-ask shell
+ask_all
 
 if score >= 3
     say "You're doing great! Try this one."

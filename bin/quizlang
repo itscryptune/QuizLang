@@ -1030,7 +1030,7 @@ append_ask() {
     local id
     if (( $# == 0 )); then source_error 'No questions to ask'; return 1; fi
     if (( ${#ops[@]} + $# > 1000 )); then
-        source_error 'To many instructions'; return 1
+        source_error 'Too many instructions'; return 1
     fi
     for id in "$@"; do
         if ! name_ok "$id"; then source_error 'Invalid question ID'; return 1; fi
