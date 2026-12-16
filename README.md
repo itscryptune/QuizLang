@@ -1,7 +1,16 @@
-<h1>
+<!-- <h1>
   <img src="assets\quizlang.ico" width="48" align="absmiddle" alt="QuizLang logo">
   QuizLang
+</h1> -->
+<h1 align="center">
+  <img src="assets\quizlang.ico" width="100" alt="QuizLang logo">
+  <br>
+  QuizLang
 </h1>
+<p align="center">
+  A tiny language for terminal quizzes.
+</p>
+<br>
 
 QuizLang is tiny scripting language written in Bash for making terminal quizzes. You can write questions in a `.quiz` file and run them directly in your terminal.
 
@@ -109,6 +118,6 @@ quizlang example.quiz
 
 ## Documentation
 
-Read the language reference to learn more about the syntax, variables, conditions and other available instructions.
+Read the [Language Reference](docs/language.md) to learn more about the syntax, variables, conditions and other available instructions.
 
 You can also find some example quizzes in `examples/` folder.
